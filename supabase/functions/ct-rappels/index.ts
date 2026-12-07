@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
     await Promise.all(subs.map(async (s) => {
       try {
         const rd = await generateRequestDetails(s, payload, {
-          TTL: 86400,
+          TTL: 259200, // 3 jours : un téléphone éteint le jour du rappel le reçoit en se rallumant
           urgency: "normal",
           vapidDetails: { subject: SUBJECT, publicKey: VAPID_PUBLIC, privateKey: job.vapid },
         });
