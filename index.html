@@ -154,12 +154,15 @@ var FER={};
 function feries(y){if(FER[y])return FER[y];var e=easter(y),o={};[y+"-01-01",addDays(e,1),y+"-05-01",y+"-05-08",addDays(e,39),addDays(e,50),y+"-07-14",y+"-08-15",y+"-11-01",y+"-11-11",y+"-12-25"].forEach(function(d){o[d]=1});return FER[y]=o}
 function counted(d){return pd(d).getDay()!==0&&!feries(+d.slice(0,4))[d]}
 function cpDays(from,to){var n=0,t=diff(from,to)+1;for(var i=0;i<t&&i<400;i++)if(counted(addDays(from,i)))n++;return n}
-function nDays(r){return cpDays(r.from,r.to)}
-function dur(r){return r.type==="CP"?cpDays(r.from,r.to):diff(r.from,r.to)+1}
+var HALF={AM:"matin",PM:"après-midi"};
+function halfTxt(r){return r&&r.half&&HALF[r.half]?" ("+HALF[r.half]+")":""}
+function fmtJ(n){return String(n).replace(".",",")}
+function nDays(r){return r.half?(counted(r.from)?0.5:0):cpDays(r.from,r.to)}
+function dur(r){return r.half?(r.type==="CP"?nDays(r):0.5):(r.type==="CP"?cpDays(r.from,r.to):diff(r.from,r.to)+1)}
 /* Compteur de CP : seuls les congés payés sont déduits du solde. */
 function cpUsed(id,st){var from=cfg().cpFrom;return S.requests.filter(function(r){return r.agentId===id&&r.type==="CP"&&r.status===st&&(!from||r.from>=from)}).reduce(function(s,r){return s+nDays(r)},0)}
 function cpInfo(a){var has=!!a&&a.cpSolde!=null&&a.cpSolde!==""&&!isNaN(+a.cpSolde),ok=a?cpUsed(a.id,"approved"):0,pe=a?cpUsed(a.id,"pending"):0;return{has:has,acq:has?+a.cpSolde:null,ok:ok,pend:pe,left:has?+a.cpSolde-ok:null}}
-function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";return"CP restants : "+i.left+" j (acquis "+i.acq+", validés "+i.ok+(i.pend?", en attente "+i.pend:"")+")"}
+function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";return"CP restants : "+fmtJ(i.left)+" j (acquis "+fmtJ(i.acq)+", validés "+fmtJ(i.ok)+(i.pend?", en attente "+fmtJ(i.pend):"")+")"}
 
 /* Criteria for one day, for one agent (or nobody). They warn, they never forbid: the manager decides. */
 function checkDay(d,ag,except){
@@ -299,8 +302,8 @@ function vLogin(){
   return h+'</section><p class="small muted">Connexion protégée : code d\'équipe, puis code personnel chiffré. Après 5 erreurs, le compte est bloqué 15 minutes.</p>';
 }
 function statusPill(r){return r.status==="approved"?'<span class="pill ok">Validé</span>':r.status==="pending"?'<span class="pill warn">En attente</span>':r.status==="refused"?'<span class="pill bad">Refusé</span>':'<span class="pill off">Annulé</span>'}
-function reqLine(r){return esc(TYPES[r.type]||r.type)+" · du "+fmtS(r.from)+" au "+fmtS(r.to)+" · "+dur(r)+" j"+(r.type==="CP"?" de CP décomptés":", sans décompte de CP")}
-function pubLine(r){return(S.mgr||r.agentId===S.me)?reqLine(r):esc(TYPES[r.type]||r.type)+" · du "+fmtS(r.from)+" au "+fmtS(r.to)}
+function reqLine(r){return esc(TYPES[r.type]||r.type)+(r.half?" · le "+fmtS(r.from)+halfTxt(r):" · du "+fmtS(r.from)+" au "+fmtS(r.to))+" · "+fmtJ(dur(r))+" j"+(r.type==="CP"?" de CP décomptés":", sans décompte de CP")}
+function pubLine(r){return(S.mgr||r.agentId===S.me)?reqLine(r):esc(TYPES[r.type]||r.type)+(r.half?" · le "+fmtS(r.from)+halfTxt(r):" · du "+fmtS(r.from)+" au "+fmtS(r.to))}
 
 function vCal(){
   var y=S.month[0],mo=S.month[1],me=agent(S.me),T=today();
@@ -396,7 +399,7 @@ function renderSheet(){
     if(f.any)h+='<label class="f">Agent<select id="s-ag" data-f="agentId"><option value="">Choisir</option>'+actives().map(function(a){return'<option value="'+a.id+'"'+(a.id===f.agentId?" selected":"")+">"+esc(a.name)+"</option>"}).join("")+"</select></label>";
     else h+='<p class="muted">'+esc(aName(f.agentId))+"</p>";
     h+='<label class="f">Motif<select id="s-type" data-f="type">'+typeOpts(f.type,true)+"</select></label>"+
-      '<div class="grid2"><label class="f">Du<input type="date" id="s-from" data-f="from" value="'+esc(f.from)+'"></label><label class="f">Au<input type="date" id="s-to" data-f="to" value="'+esc(f.to)+'"></label></div>'+
+      '<div class="grid2"><label class="f">Du<input type="date" id="s-from" data-f="from" value="'+esc(f.from)+'"></label><label class="f">Au<input type="date" id="s-to" data-f="to" value="'+esc(f.to)+'"></label></div><div id="halfbox"></div>'+
       '<label class="f">Commentaire (facultatif)<textarea id="s-note" data-f="note">'+esc(f.note)+"</textarea></label>"+
       '<div id="verdict"></div><div class="row"><button class="btn pri" id="s-send" data-act="reqsend">Envoyer la demande</button><button class="btn" data-act="close">Annuler</button></div>';
   }else if(f.kind==="decide"){
@@ -431,22 +434,27 @@ function reqState(){
   if(hard)return{ok:false,html:'<div class="v bad">Demande impossible telle quelle :<ul>'+li+"</ul></div>"};
   return{ok:true,clean:false,html:'<div class="v warn">'+k.bad.length+" jour"+(k.bad.length>1?"s":"")+" hors critères :<ul>"+li+"</ul>Tu peux envoyer la demande quand même : c'est le responsable qui décide.</div>"};
 }
+function updHalf(){
+  var f=S.sheet,box=$("#halfbox");if(!box)return;var want=!!f.from&&f.from===f.to;
+  if(!want){if(box.firstChild)box.innerHTML="";f.half="";return}
+  if(!$("#s-half"))box.innerHTML='<label class="f">Durée<select id="s-half" data-f="half"><option value="">Journée entière</option><option value="AM"'+(f.half==="AM"?" selected":"")+'>Matin seulement</option><option value="PM"'+(f.half==="PM"?" selected":"")+'>Après-midi seulement</option></select></label>';
+}
 function updVerdict(){
-  var f=S.sheet;if(!f||f.kind!=="req")return;var st=reqState(),h=st.html;
-  var cd=f.from&&f.to&&f.to>=f.from?cpDays(f.from,f.to):null;
+  var f=S.sheet;if(!f||f.kind!=="req")return;updHalf();var st=reqState(),h=st.html;
+  var cd=f.from&&f.to&&f.to>=f.from?(f.half?(counted(f.from)?0.5:0):cpDays(f.from,f.to)):null;
   if(cd!=null&&f.type){
     if(f.type==="CP"){
-      h+='<p class="small" style="margin-top:6px"><strong>'+cd+" jour"+(cd>1?"s":"")+" de CP décompté"+(cd>1?"s":"")+"</strong> · dimanches et jours fériés non comptés</p>";
+      h+='<p class="small" style="margin-top:6px"><strong>'+fmtJ(cd)+" jour"+(cd>1?"s":"")+" de CP décompté"+(cd>1?"s":"")+"</strong> · dimanches et jours fériés non comptés</p>";
       var ag=agent(f.agentId);
       if(ag){var ci=cpInfo(ag),n2=ci.has?ci.left-ci.pend-cd:0;
-        h+=ci.has?'<p class="small" style="margin-top:4px;'+(n2<0?"color:var(--bad)":"")+'">Solde CP : '+ci.left+" j restants"+(ci.pend?", "+ci.pend+" j déjà en attente":"")+" · après cette demande : "+n2+" j"+(n2<0?" (solde dépassé, le responsable décide)":"")+"</p>":'<p class="small muted" style="margin-top:4px">Solde CP non renseigné.</p>'}
-    }else{var nd=diff(f.from,f.to)+1;h+='<p class="small" style="margin-top:6px"><strong>'+nd+" jour"+(nd>1?"s":"")+" d'absence</strong> · aucun CP décompté pour ce motif</p>"}
+        h+=ci.has?'<p class="small" style="margin-top:4px;'+(n2<0?"color:var(--bad)":"")+'">Solde CP : '+ci.left+" j restants"+(ci.pend?", "+ci.pend+" j déjà en attente":"")+" · après cette demande : "+fmtJ(n2)+" j"+(n2<0?" (solde dépassé, le responsable décide)":"")+"</p>":'<p class="small muted" style="margin-top:4px">Solde CP non renseigné.</p>'}
+    }else{var nd=f.half?0.5:diff(f.from,f.to)+1;h+='<p class="small" style="margin-top:6px"><strong>'+fmtJ(nd)+" jour"+(nd>1?"s":"")+" d'absence</strong> · aucun CP décompté pour ce motif</p>"}
   }
   $("#verdict").innerHTML=h;$("#s-send").disabled=!st.ok||S.busy;
 }
 function copy(text){try{navigator.clipboard.writeText(text).then(function(){toast("Copié. Colle-le dans ton message.")},function(){toast("Copie impossible sur cet appareil.")})}catch(e){toast("Copie impossible sur cet appareil.")}}
 function hrSel(){return S.requests.filter(function(r){return r.status==="approved"&&!r.hrSentAt&&!S.hrOff[r.id]}).sort(function(a,b){return a.from<b.from?-1:1})}
-function hrText(rows){return"Congés validés - GL CAP 3000 - Byblos Sécurité Group\nÉtabli le "+fmtS(today())+"\n\n"+rows.map(function(r){var a=agent(r.agentId);return"- "+aName(r.agentId)+(a&&a.poste?" ("+a.poste+")":"")+" : "+(TYPES[r.type]||r.type)+", du "+fmtS(r.from)+" au "+fmtS(r.to)+", "+dur(r)+(r.type==="CP"?" jours de CP":" jours hors CP")}).join("\n")}
+function hrText(rows){return"Congés validés - GL CAP 3000 - Byblos Sécurité Group\nÉtabli le "+fmtS(today())+"\n\n"+rows.map(function(r){var a=agent(r.agentId);return"- "+aName(r.agentId)+(a&&a.poste?" ("+a.poste+")":"")+" : "+(TYPES[r.type]||r.type)+(r.half?", le "+fmtS(r.from)+halfTxt(r):", du "+fmtS(r.from)+" au "+fmtS(r.to))+", "+fmtJ(dur(r))+(r.type==="CP"?" jour(s) de CP":" jour(s) hors CP")}).join("\n")}
 function makePdf(rows){
   var doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"}),y=18;
   var cols=[["Agent",14],["Poste",78],["Motif",122],["Du",178],["Au",206],["Jours",234],["Validé le",254]];
@@ -516,9 +524,9 @@ var A={
       else L.msg="Connexion refusée.";
       render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
   /* requests */
-  newreq:function(d){var any=!!d.any&&S.mgr;openSheet({kind:"req",any:any,agentId:any?"":S.me,from:d.from||"",to:d.from||"",type:"",note:""})},
+  newreq:function(d){var any=!!d.any&&S.mgr;openSheet({kind:"req",any:any,agentId:any?"":S.me,from:d.from||"",to:d.from||"",type:"",note:"",half:""})},
   reqsend:function(){var f=S.sheet,st=reqState();if(!st.ok||S.busy)return;S.busy=true;$("#s-send").disabled=true;
-    act("ct_request_create",{p_agent:f.any?f.agentId:null,p_from:f.from,p_to:f.to,p_type:f.type,p_note:String(f.note||"").slice(0,500),p_override:st.clean===false},"Demande enregistrée, en attente de validation.").then(function(ok){S.busy=false;if(ok)closeSheet();else if(S.sheet)updVerdict()})},
+    act("ct_request_create",{p_agent:f.any?f.agentId:null,p_from:f.from,p_to:f.to,p_type:f.type,p_note:String(f.note||"").slice(0,500),p_override:st.clean===false,p_half:f.half||""},"Demande enregistrée, en attente de validation.").then(function(ok){S.busy=false;if(ok)closeSheet();else if(S.sheet)updVerdict()})},
   cancel:function(d){act("ct_request_cancel",{p_id:d.id},"Demande annulée.")},
   decide:function(d){var r=reqBy(d.id);if(r)openSheet({kind:"decide",r:r,s:d.s,mgrNote:"",type:r.type})},
   decideok:function(){var f=S.sheet;act("ct_request_decide",{p_id:f.r.id,p_status:f.s,p_type:f.type||f.r.type,p_note:String(f.mgrNote||"").slice(0,500)},f.s==="approved"?"Demande validée.":"Demande refusée.").then(function(ok){if(ok)closeSheet()})},

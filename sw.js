@@ -9,7 +9,7 @@ self.addEventListener("push", function (e) {
     body: d.body || "",
     icon: "icon-192.png",
     badge: "icon-192.png",
-    tag: "ct-rappel",
+    tag: d.tag || "ct-rappel",
     data: { url: d.url || "./" }
   }));
 });
