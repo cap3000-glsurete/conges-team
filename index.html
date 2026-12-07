@@ -160,9 +160,17 @@ function fmtJ(n){return String(n).replace(".",",")}
 function nDays(r){return r.half?(counted(r.from)?0.5:0):cpDays(r.from,r.to)}
 function dur(r){return r.half?(r.type==="CP"?nDays(r):0.5):(r.type==="CP"?cpDays(r.from,r.to):diff(r.from,r.to)+1)}
 /* Compteur de CP : seuls les congés payés sont déduits du solde. */
-function cpUsed(id,st){var from=cfg().cpFrom;return S.requests.filter(function(r){return r.agentId===id&&r.type==="CP"&&r.status===st&&(!from||r.from>=from)}).reduce(function(s,r){return s+nDays(r)},0)}
-function cpInfo(a){var has=!!a&&a.cpSolde!=null&&a.cpSolde!==""&&!isNaN(+a.cpSolde),ok=a?cpUsed(a.id,"approved"):0,pe=a?cpUsed(a.id,"pending"):0;return{has:has,acq:has?+a.cpSolde:null,ok:ok,pend:pe,left:has?+a.cpSolde-ok:null}}
-function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";return"CP restants : "+fmtJ(i.left)+" j (acquis "+fmtJ(i.acq)+", validés "+fmtJ(i.ok)+(i.pend?", en attente "+fmtJ(i.pend):"")+")"}
+/* Compteur de CP : solde saisi à une date + acquisition mensuelle (2,5 j ouvrables par défaut, aussi pour les temps partiels), moins les CP pris depuis. */
+function monthsSince(d){if(!d)return 0;var a=pd(d),b=pd(today());var m=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth())-(b.getDate()<a.getDate()?1:0);return Math.max(0,m)}
+function cpBase(a){return(a&&a.cpDate)||cfg().cpFrom||""}
+function cpUsed(id,st){var a=agent(id),from=cpBase(a);return S.requests.filter(function(r){return r.agentId===id&&r.type==="CP"&&r.status===st&&(!from||r.from>=from)}).reduce(function(s,r){return s+nDays(r)},0)}
+function r2(n){return Math.round(n*100)/100}
+function cpHours(a,days){return a&&a.hoursWeek?r2(days*(+a.hoursWeek)/6):null}
+function cpInfo(a){var has=!!a&&a.cpSolde!=null&&a.cpSolde!==""&&!isNaN(+a.cpSolde),ok=a?cpUsed(a.id,"approved"):0,pe=a?cpUsed(a.id,"pending"):0;
+  var rate=a&&a.cpRate!=null?+a.cpRate:2.5,mo=a&&a.cpDate?monthsSince(a.cpDate):0,gain=r2(rate*mo),acq=has?r2(+a.cpSolde+gain):null;
+  return{has:has,base:has?+a.cpSolde:null,date:a&&a.cpDate||"",gain:gain,months:mo,rate:rate,acq:acq,ok:ok,pend:pe,left:has?r2(acq-ok):null}}
+function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";var hh=cpHours(a,i.left);
+  return"CP restants : "+fmtJ(i.left)+" j"+(hh!=null?" (≈ "+fmtJ(hh)+" h)":"")+" · "+(i.date?"solde de "+fmtJ(i.base)+" j au "+fmtS(i.date)+(i.gain?" + "+fmtJ(i.gain)+" j acquis depuis":""):"acquis "+fmtJ(i.acq)+" j")+", pris "+fmtJ(i.ok)+(i.pend?", en attente "+fmtJ(i.pend):"")}
 
 /* Criteria for one day, for one agent (or nobody). They warn, they never forbid: the manager decides. */
 function checkDay(d,ag,except){
@@ -195,7 +203,7 @@ function checkRange(ag,from,to,except){var bad=[],n=diff(from,to)+1;for(var i=0;
 function toast(m){var t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display="none"},4200)}
 
 /* ---------- Server ---------- */
-var ERR={half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
+var ERR={hours:"Heures par semaine invalides (entre 1 et 48).",half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
 function call(fn,args){args=args||{};args.p_token=S.token;
   return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")doLogout(true);toast(ERR[j.error]||"Action refusée.");return null}return j||{}},
@@ -206,7 +214,7 @@ function load(){
   return rpc("ct_state",{p_token:S.token}).then(function(j){
     if(!j||j.error){doLogout(true);return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.today=j.today;S.config=j.config;
-    S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,hasPin:a.has_pin,locked:a.locked}});
+    S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
     S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();
@@ -437,7 +445,9 @@ function renderSheet(){
   }else if(f.kind==="ag"){
     var c=cfg(),self=f.id===S.me;
     h="<h2>"+(f.id?"Modifier l'agent":"Ajouter un agent")+'</h2><label class="f">Nom<input type="text" id="s-an" data-f="name" value="'+esc(f.name)+'"></label><label class="f">Poste<select id="s-ap" data-f="poste"><option value="">À définir</option>'+c.postes.map(function(p){return'<option'+(p===f.poste?" selected":"")+">"+esc(p)+"</option>"}).join("")+"</select></label>"+
-      '<label class="f">CP acquis sur la période (jours)<input type="number" min="0" step="0.5" id="s-cp" data-f="cpSolde" value="'+esc(f.cpSolde)+'"></label>'+
+      '<h3>Congés payés</h3><div class="grid2"><label class="f">Solde de CP (jours)<input type="number" step="0.5" id="s-cp" data-f="cpSolde" value="'+esc(f.cpSolde)+'"></label><label class="f">Solde à la date du<input type="date" id="s-cpd" data-f="cpDate" value="'+esc(f.cpDate)+'"></label></div>'+
+      '<div class="grid2"><label class="f">CP acquis par mois (jours)<input type="number" step="0.01" min="0" id="s-cpr" data-f="cpRate" value="'+esc(f.cpRate)+'"></label><label class="f">Heures par semaine (contrat)<input type="number" step="0.5" min="1" id="s-hw" data-f="hoursWeek" value="'+esc(f.hoursWeek)+'" placeholder="35"></label></div>'+
+      '<p class="small muted">Chaque mois, l\'appli ajoute les CP acquis au solde et retire les CP validés. 2,5 jours ouvrables par mois, temps partiels compris. Pour corriger (arrêt maladie, régularisation RH), ressaisis le solde avec la date du jour. Les heures servent à afficher l\'équivalent en heures (heures par semaine ÷ 6 par jour de CP).</p>'+
       (self?"":'<label class="row"><input class="check" type="checkbox" id="s-ar" data-fc="resp"'+(f.resp?" checked":"")+"> Accès responsable (valide les demandes, gère l'équipe)</label>")+
       (f.id&&!self?'<label class="row"><input class="check" type="checkbox" id="s-aa" data-fc="active"'+(f.active?" checked":"")+"> Agent actif</label>":"")+
       '<div class="row"><button class="btn pri" data-act="agsave">Enregistrer</button><button class="btn" data-act="close">Annuler</button></div>'+
@@ -562,11 +572,13 @@ var A={
   retype:function(d){var r=reqBy(d.id);if(r)openSheet({kind:"retype",r:r,type:r.type})},
   retypeok:function(){var f=S.sheet;act("ct_request_type",{p_id:f.r.id,p_type:f.type},"Motif corrigé.").then(function(ok){if(ok)closeSheet()})},
   /* team */
-  agnew:function(){openSheet({kind:"ag",id:"",name:"",poste:"",active:true,cpSolde:"",resp:false})},
-  agedit:function(d){var a=agent(d.id);if(a)openSheet({kind:"ag",id:a.id,name:a.name,poste:a.poste||"",active:a.active!==false,cpSolde:a.cpSolde!=null?a.cpSolde:"",resp:a.role==="resp"})},
+  agnew:function(){openSheet({kind:"ag",id:"",name:"",poste:"",active:true,cpSolde:"",cpDate:today(),cpRate:"2.5",hoursWeek:"",resp:false})},
+  agedit:function(d){var a=agent(d.id);if(a)openSheet({kind:"ag",id:a.id,name:a.name,poste:a.poste||"",active:a.active!==false,cpSolde:a.cpSolde!=null?a.cpSolde:"",cpDate:a.cpDate||(a.cpSolde!=null?"":today()),cpRate:a.cpRate!=null?String(a.cpRate):"2.5",hoursWeek:a.hoursWeek!=null?String(a.hoursWeek):"",resp:a.role==="resp"})},
   agsave:function(){var f=S.sheet,name=String(f.name||"").trim().slice(0,60);if(!name){toast("Indique un nom.");return}
-    var cs=(f.cpSolde===""||f.cpSolde==null||isNaN(parseFloat(f.cpSolde)))?null:parseFloat(f.cpSolde);
-    act("ct_agent_save",{p_id:f.id||null,p_name:name,p_poste:f.poste||"",p_active:!!f.active,p_cp:cs,p_role:f.resp||f.id===S.me?"resp":"agent"},"Agent enregistré.").then(function(ok){if(ok)closeSheet()})},
+    var num=function(v){v=String(v==null?"":v).replace(",",".");return v===""||isNaN(parseFloat(v))?null:parseFloat(v)};
+    var cs=num(f.cpSolde),cr=num(f.cpRate),hw=num(f.hoursWeek);
+    if(cs!=null&&!f.cpDate){toast("Indique la date à laquelle ce solde est valable.");return}
+    act("ct_agent_save",{p_id:f.id||null,p_name:name,p_poste:f.poste||"",p_active:!!f.active,p_cp:cs,p_role:f.resp||f.id===S.me?"resp":"agent",p_cp_date:cs!=null?f.cpDate:null,p_cp_rate:cr==null?2.5:cr,p_hours:hw},"Agent enregistré.").then(function(ok){if(ok)closeSheet()})},
   agpin:function(){var f=S.sheet;act("ct_agent_reset",{p_id:f.id},"Code effacé. L'agent en choisira un nouveau à sa prochaine connexion.").then(function(ok){if(ok)closeSheet()})},
   agdel:function(){var f=S.sheet;if(!f.sure){f.sure=true;renderSheet();return}
     call("ct_agent_delete",{p_id:f.id}).then(function(j){if(!j)return;closeSheet();toast(j.inactive?"Agent passé en inactif : ses congés restent dans l'historique.":"Agent supprimé.");load()})},
