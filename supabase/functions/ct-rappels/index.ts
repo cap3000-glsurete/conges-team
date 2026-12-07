@@ -1,7 +1,8 @@
 // CongésTeam : envoie le rappel de la date limite du 17 aux téléphones abonnés.
 // Appelée par la tâche planifiée de la base (le 5, le 10 et le 15 du mois) avec l'en-tête x-ct-key.
 // Corps {"test": true} : envoie un message de test au responsable seulement.
-// Corps {"event": "new", "title", "body"} : envoyé par la base à chaque nouvelle demande, au responsable seulement.
+// Corps {"event": "new", "title", "body", "target"?} : envoyé par la base (nouvelle demande, échange de vacation).
+// target : "resp" (par défaut) ou l'identifiant d'un agent.
 import { generateRequestDetails } from "npm:web-push-neo@0.1.2";
 
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const key = req.headers.get("x-ct-key") ?? "";
   if (!key) return Response.json({ error: "forbidden" }, { status: 403 });
-  let input: { test?: boolean; event?: string; title?: string; body?: string } = {};
+  let input: { test?: boolean; event?: string; title?: string; body?: string; target?: string } = {};
   try {
     input = await req.json();
   } catch (_) { /* corps vide */ }
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
   try {
     const isNew = input?.event === "new";
     const job = isNew
-      ? await rpc("ct_push_targets", { p_key: key, p_target: "resp" })
+      ? await rpc("ct_push_targets", { p_key: key, p_target: /^[0-9a-f-]{36}$/.test(String(input.target ?? "")) ? String(input.target) : "resp" })
       : await rpc("ct_push_job", { p_key: key, p_test: test });
     if (job.error) return Response.json({ error: job.error }, { status: 403 });
     const msg = isNew

@@ -125,7 +125,7 @@ var TYPES={CP:"Congés payés",ABS:"Absence (indisponibilité)",CSS:"Congé sans
 var now0=new Date();
 var S={token:null,team:null,ready:false,neterr:false,busy:false,login:{step:"team",agents:[],pick:null,msg:""},
   me:null,mgr:false,today:null,config:null,agents:[],requests:[],hist:[],tab:"cal",sec:"dem",
-  month:[now0.getFullYear(),now0.getMonth()],day:null,sheet:null,draft:null,hrOff:{},dirty:false};
+  month:[now0.getFullYear(),now0.getMonth()],day:null,sheet:null,swaps:[],hrOffS:{},draft:null,hrOff:{},dirty:false};
 
 function $(s){return document.querySelector(s)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -195,7 +195,7 @@ function checkRange(ag,from,to,except){var bad=[],n=diff(from,to)+1;for(var i=0;
 function toast(m){var t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display="none"},4200)}
 
 /* ---------- Server ---------- */
-var ERR={session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
+var ERR={half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
 function call(fn,args){args=args||{};args.p_token=S.token;
   return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")doLogout(true);toast(ERR[j.error]||"Action refusée.");return null}return j||{}},
@@ -207,7 +207,7 @@ function load(){
     if(!j||j.error){doLogout(true);return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.today=j.today;S.config=j.config;
     S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,hasPin:a.has_pin,locked:a.locked}});
-    S.requests=j.requests||[];S.hist=j.history||[];S.ready=true;pushSync();
+    S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();
   },function(){S.neterr=true;render()});
@@ -277,7 +277,7 @@ function render(force){
   var me=agent(S.me);
   $("#who").innerHTML='<button class="who" data-act="account">'+(me?esc(me.name)+(me.poste?" · "+esc(me.poste):""):"Mon compte")+"</button>";
   $("#notes").innerHTML=(S.neterr?'<p class="note">Connexion perdue : ce qui est affiché peut ne pas être à jour.</p>':"")+vDeadline();
-  var pend=S.requests.filter(function(r){return r.status==="pending"}).length;
+  var pend=S.requests.filter(function(r){return r.status==="pending"}).length+(S.mgr?(S.swaps||[]).filter(function(x){return x.status==="accepted"||x.status==="proposed"}).length:0);
   var tabs=[["cal","Calendrier"],["mes","Mes demandes"]];if(S.mgr)tabs.push(["mgr","Responsable"]);
   $("#tabs").style.display="";
   $("#tabs").innerHTML=tabs.map(function(t){return'<button role="tab" data-act="tab" data-t="'+t[0]+'" aria-selected="'+(S.tab===t[0])+'">'+t[1]+(t[0]==="mgr"&&pend?'<span class="badge">'+pend+"</span>":"")+"</button>"}).join("");
@@ -303,6 +303,11 @@ function vLogin(){
 }
 function statusPill(r){return r.status==="approved"?'<span class="pill ok">Validé</span>':r.status==="pending"?'<span class="pill warn">En attente</span>':r.status==="refused"?'<span class="pill bad">Refusé</span>':'<span class="pill off">Annulé</span>'}
 function reqLine(r){return esc(TYPES[r.type]||r.type)+(r.half?" · le "+fmtS(r.from)+halfTxt(r):" · du "+fmtS(r.from)+" au "+fmtS(r.to))+" · "+fmtJ(dur(r))+" j"+(r.type==="CP"?" de CP décomptés":", sans décompte de CP")}
+var SWST={proposed:["warn","Attend le collègue"],accepted:["warn","Attend le responsable"],approved:["ok","Validé"],refused:["bad","Refusé"],declined:["bad","Refusé par le collègue"],cancelled:["off","Annulé"]};
+function swapPill(x){var t=SWST[x.status]||["off",x.status];return'<span class="pill '+t[0]+'">'+t[1]+"</span>"}
+function swapLine(x){return esc(aName(x.from))+" donne sa vacation du "+fmtS(x.give)+" à "+esc(aName(x.to))+(x.take?" et reprend la sienne du "+fmtS(x.take):"")}
+function swapsOn(d){return(S.swaps||[]).filter(function(x){return x.status==="approved"&&(x.give===d||x.take===d)})}
+function hrSwaps(){return(S.swaps||[]).filter(function(x){return x.status==="approved"&&!x.hrSentAt&&!S.hrOffS[x.id]}).sort(function(a,b){return a.give<b.give?-1:1})}
 function pubLine(r){return(S.mgr||r.agentId===S.me)?reqLine(r):esc(TYPES[r.type]||r.type)+(r.half?" · le "+fmtS(r.from)+halfTxt(r):" · du "+fmtS(r.from)+" au "+fmtS(r.to))}
 
 function vCal(){
@@ -321,6 +326,7 @@ function vCal(){
     h+='<div class="row between"><h3 style="text-transform:capitalize">'+esc(fmt(S.day))+'</h3><span class="pill '+(isFree(c2.code)?(c2.code==="ok"?"ok":"warn"):c2.code==="mine"?"off":"bad")+'">'+esc(reason(c2))+"</span></div>";
     if(c2.abs.length)h+='<div class="list">'+c2.abs.map(function(r){var a=agent(r.agentId);return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+(a&&a.poste?' <span class="muted small">'+esc(a.poste)+"</span>":"")+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>";
     else h+='<p class="small muted">Personne en congé ce jour.</p>';
+    var sw=swapsOn(S.day);if(sw.length)h+='<div class="list">'+sw.map(function(x){return'<div class="item"><div><div class="t">Échange de vacation</div><div class="small muted">'+swapLine(x)+'</div></div>'+swapPill(x)+"</div>"}).join("")+"</div>";
     if(me&&c2.code!=="passe"&&c2.code!=="mine")h+='<button class="btn pri" data-act="newreq" data-from="'+S.day+'">'+(isFree(c2.code)?"Poser une demande à partir de ce jour":"Demander ce jour quand même")+"</button>";
   }
   h+="</section>";
@@ -337,10 +343,17 @@ function vMes(){
   var me=agent(S.me);if(!me)return'<section class="card"><p class="muted">Compte introuvable.</p></section>';
   var mine=S.requests.filter(function(r){return r.agentId===me.id}).sort(function(a,b){return a.from<b.from?1:-1});
   var ci=cpInfo(me);
-  var h='<section class="card"><div class="row between"><h2>Mes demandes</h2><button class="btn pri" data-act="newreq">Nouvelle demande</button></div><div class="v '+(ci.has&&ci.left<0?"bad":"off")+'">'+esc(cpLine(me))+"</div>";
+  var h='<section class="card"><div class="row between"><h2>Mes demandes</h2><div class="row"><button class="btn pri" data-act="newreq">Nouvelle demande</button><button class="btn" data-act="swapnew">Proposer un échange</button></div></div><div class="v '+(ci.has&&ci.left<0?"bad":"off")+'">'+esc(cpLine(me))+"</div>";
   if(!mine.length)h+='<p class="small muted">Aucune demande pour le moment.</p>';
   else h+='<div class="list">'+mine.map(function(r){return'<div class="item"><div class="grow"><div class="t">'+reqLine(r)+"</div>"+(r.note?'<div class="small muted">'+esc(r.note)+"</div>":"")+(r.mgrNote?'<div class="small">Réponse : '+esc(r.mgrNote)+"</div>":"")+
     '</div><div class="row">'+statusPill(r)+(r.status==="pending"?'<button class="btn sm danger" data-act="cancel" data-id="'+r.id+'">Annuler</button>':"")+"</div></div>"}).join("")+"</div>";
+  h+="</section>";
+  var ms=(S.swaps||[]).filter(function(x){return x.from===me.id||x.to===me.id}).sort(function(a,b){return a.give<b.give?1:-1});
+  h+='<section class="card"><h3>Mes échanges de vacation</h3>';
+  if(!ms.length)h+='<p class="small muted">Aucun échange. Pour échanger une vacation avec un collègue, touche « Proposer un échange ».</p>';
+  else h+='<div class="list">'+ms.map(function(x){var forMe=x.to===me.id&&x.status==="proposed",mine=x.from===me.id&&(x.status==="proposed"||x.status==="accepted");
+    return'<div class="item"><div class="grow" style="flex:1 1 220px"><div class="t">'+swapLine(x)+"</div>"+(x.note?'<div class="small muted">'+esc(x.note)+"</div>":"")+(forMe?'<div class="small" style="color:var(--warn)">'+esc(aName(x.from))+" te propose cet échange. Si tu acceptes, le responsable devra encore valider.</div>":"")+
+    '</div><div class="row">'+swapPill(x)+(forMe?'<button class="btn sm pri" data-act="swapans" data-id="'+x.id+'" data-ok="1">Accepter</button><button class="btn sm danger" data-act="swapans" data-id="'+x.id+'" data-ok="0">Refuser</button>':"")+(mine?'<button class="btn sm danger" data-act="swapcancel" data-id="'+x.id+'">Annuler</button>':"")+"</div></div>"}).join("")+"</div>";
   return h+"</section>";
 }
 function vMgr(){
@@ -358,13 +371,19 @@ function vMgr(){
         (bad.length?'<div class="small" style="color:var(--bad)">Hors critères sur '+bad.length+" jour"+(bad.length>1?"s":"")+" : "+esc(reason(bad[0]))+"</div>":"")+(late?'<div class="small" style="color:var(--bad)">Délai de prévenance non respecté</div>':"")+(!bad.length&&!late?'<div class="small" style="color:var(--ok)">Critères respectés</div>':"")+
         '</div><div class="row"><button class="btn sm pri" data-act="decide" data-id="'+r.id+'" data-s="approved">Valider</button><button class="btn sm danger" data-act="decide" data-id="'+r.id+'" data-s="refused">Refuser</button></div></div>'}).join("")+"</div>";
     h+="</section>";
+    var sws=(S.swaps||[]).filter(function(x){return x.status==="accepted"||x.status==="proposed"}).sort(function(a,b){return a.give<b.give?-1:1});
+    var swu=(S.swaps||[]).filter(function(x){return x.status==="approved"&&(x.take||x.give)>=today()}).sort(function(a,b){return a.give<b.give?-1:1});
+    h+='<section class="card"><h2>Échanges de vacation</h2>'+(sws.length?'<div class="list">'+sws.map(function(x){return'<div class="item"><div class="grow"><div class="t">'+swapLine(x)+'</div><div class="small muted">Proposé le '+fmtDT(x.createdAt)+(x.note?" · "+esc(x.note):"")+'</div><div class="small" style="color:'+(x.status==="accepted"?"var(--ok)":"var(--warn)")+'">'+(x.status==="accepted"?"Le collègue a accepté":"Le collègue n'a pas encore répondu")+'</div></div><div class="row"><button class="btn sm pri" data-act="swapdec" data-id="'+x.id+'" data-s="approved">Valider</button><button class="btn sm danger" data-act="swapdec" data-id="'+x.id+'" data-s="refused">Refuser</button></div></div>'}).join("")+"</div>":'<p class="small muted">Aucun échange en attente.</p>')+
+      (swu.length?'<h3>Échanges validés à venir</h3><div class="list">'+swu.map(function(x){return'<div class="item"><div class="grow"><div class="small">'+swapLine(x)+'</div></div><button class="btn sm danger" data-act="swapcancel" data-id="'+x.id+'">Annuler</button></div>'}).join("")+"</div>":"")+"</section>";
     var T=today(),up=S.requests.filter(function(r){return r.status==="approved"&&r.to>=T}).sort(function(a,b){return a.from<b.from?-1:1});
     h+='<section class="card"><h3>Validés à venir</h3>'+(up.length?'<div class="list">'+up.map(function(r){return'<div class="item"><div class="grow"><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+'</div></div><div class="row"><button class="btn sm" data-act="retype" data-id="'+r.id+'">Motif</button><button class="btn sm danger" data-act="cancel" data-id="'+r.id+'">Annuler</button></div></div>'}).join("")+"</div>":'<p class="small muted">Aucun congé validé à venir.</p>')+"</section>";
   }else if(S.sec==="rh"){
     var ap=S.requests.filter(function(r){return r.status==="approved"}),todo=ap.filter(function(r){return!r.hrSentAt}).sort(function(a,b){return a.from<b.from?-1:1}),done=ap.filter(function(r){return r.hrSentAt}).sort(function(a,b){return a.hrSentAt<b.hrSentAt?1:-1});
     h+='<section class="card"><h2>À transmettre au RH</h2>';
-    if(!todo.length)h+='<p class="small muted">Rien à transmettre : tous les congés validés sont déjà partis au RH.</p>';
-    else{h+='<div class="list">'+todo.map(function(r){return'<label class="item" style="cursor:pointer"><div class="row grow" style="flex-wrap:nowrap"><input class="check" type="checkbox" data-hr="'+r.id+'"'+(S.hrOff[r.id]?"":" checked")+'><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+"</div></div></div></label>"}).join("")+"</div>";
+    var tsw=(S.swaps||[]).filter(function(x){return x.status==="approved"&&!x.hrSentAt}).sort(function(a,b){return a.give<b.give?-1:1});
+    if(!todo.length&&!tsw.length)h+='<p class="small muted">Rien à transmettre : tous les congés et échanges validés sont déjà partis au RH.</p>';
+    else{h+='<div class="list">'+tsw.map(function(x){return'<label class="item" style="cursor:pointer"><div class="row grow" style="flex-wrap:nowrap"><input class="check" type="checkbox" data-hrs="'+x.id+'"'+(S.hrOffS[x.id]?"":" checked")+'><div><div class="t">Échange de vacation</div><div class="small muted">'+swapLine(x)+"</div></div></div></label>"}).join("")+"</div>";
+      h+='<div class="list">'+todo.map(function(r){return'<label class="item" style="cursor:pointer"><div class="row grow" style="flex-wrap:nowrap"><input class="check" type="checkbox" data-hr="'+r.id+'"'+(S.hrOff[r.id]?"":" checked")+'><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+"</div></div></div></label>"}).join("")+"</div>";
       h+='<div class="row"><button class="btn pri" data-act="pdf">Télécharger le PDF</button><button class="btn" data-act="copyhr">Copier le récap</button><button class="btn" data-act="hrsent">Marquer comme transmis</button></div><p class="small muted">Le PDF ne part pas tout seul : télécharge-le, envoie-le au RH, puis marque les congés comme transmis.</p>'}
     h+='</section><section class="card"><h3>Déjà transmis</h3>'+(done.length?'<div class="list">'+done.map(function(r){return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+'</div></div><span class="small muted">le '+fmtDT(r.hrSentAt)+"</span></div>"}).join("")+"</div>":'<p class="small muted">Aucun envoi enregistré.</p>')+"</section>";
   }else if(S.sec==="eq"){
@@ -380,7 +399,7 @@ function vMgr(){
       '<div class="row"><button class="btn sm" data-act="badd">Ajouter une période</button></div><button class="btn pri" data-act="crsave">Enregistrer les critères</button></section>';
     h+='<section class="card"><h3>Code d\'équipe</h3><p class="small muted">Demandé une fois sur chaque appareil. Si tu le changes, tout le monde devra saisir le nouveau.</p><label class="f">Nouveau code d\'équipe (6 caractères ou plus)<input type="text" id="c-team" autocomplete="off" spellcheck="false"></label><button class="btn" data-act="teamset" style="align-self:flex-start">Changer le code d\'équipe</button></section>';
   }else{
-    h+='<section class="card"><h2>Historique</h2>'+(S.hist.length?'<div class="list">'+S.hist.map(function(x){var r=reqBy(x.requestId);return'<div class="item"><div><div class="t">'+esc(x.act)+(r?" · "+esc(aName(r.agentId)):"")+'</div><div class="small muted">'+(r?reqLine(r):"")+(x.note?" · "+esc(x.note):"")+'</div></div><span class="small muted">'+fmtDT(x.at)+" · "+esc(x.by?aName(x.by):"")+"</span></div>"}).join("")+"</div>":'<p class="small muted">Rien pour le moment. Chaque demande, validation, refus et envoi RH est gardé ici.</p>')+"</section>";
+    h+='<section class="card"><h2>Historique</h2>'+(S.hist.length?'<div class="list">'+S.hist.map(function(x){var r=reqBy(x.requestId),sx=x.swapId?(S.swaps||[]).filter(function(y){return y.id===x.swapId})[0]:null;return'<div class="item"><div><div class="t">'+esc(x.act)+(r?" · "+esc(aName(r.agentId)):"")+'</div><div class="small muted">'+(r?reqLine(r):sx?swapLine(sx):"")+(x.note?" · "+esc(x.note):"")+'</div></div><span class="small muted">'+fmtDT(x.at)+" · "+esc(x.by?aName(x.by):"")+"</span></div>"}).join("")+"</div>":'<p class="small muted">Rien pour le moment. Chaque demande, validation, refus et envoi RH est gardé ici.</p>')+"</section>";
   }
   return h;
 }
@@ -405,6 +424,14 @@ function renderSheet(){
   }else if(f.kind==="decide"){
     var r=f.r;
     h="<h2>"+(f.s==="approved"?"Valider":"Refuser")+" la demande</h2><p><strong>"+esc(aName(r.agentId))+"</strong><br>"+reqLine(r)+'</p><label class="f">Motif (à corriger si besoin)<select id="s-dt" data-f="type">'+typeOpts(f.type)+'</select></label><label class="f">Mot pour l\'agent (facultatif)<textarea id="s-mn" data-f="mgrNote"></textarea></label><div class="row"><button class="btn pri" data-act="decideok">Confirmer</button><button class="btn" data-act="close">Annuler</button></div>';
+  }else if(f.kind==="swap"){
+    var col=actives().filter(function(a){return a.id!==S.me});
+    h='<h2>Proposer un échange de vacation</h2><p class="small muted">Ton collègue reçoit la proposition et l\'accepte ou la refuse. Ensuite, le responsable valide.</p>'+
+      '<label class="f">Avec qui ?<select id="s-wto" data-f="to"><option value="">Choisir un collègue</option>'+col.map(function(a){return'<option value="'+a.id+'"'+(a.id===f.to?" selected":"")+">"+esc(a.name)+(a.poste?" · "+esc(a.poste):"")+"</option>"}).join("")+"</select></label>"+
+      '<label class="f">Je lui donne ma vacation du<input type="date" id="s-wgive" data-f="give" value="'+esc(f.give)+'"></label>'+
+      '<label class="f">En échange, je reprends sa vacation du (facultatif)<input type="date" id="s-wtake" data-f="take" value="'+esc(f.take)+'"></label>'+
+      '<label class="f">Commentaire (facultatif)<textarea id="s-wnote" data-f="note" placeholder="Exemple : poste, horaires">'+esc(f.note)+"</textarea></label>"+
+      '<div class="row"><button class="btn pri" data-act="swapsend">Envoyer la proposition</button><button class="btn" data-act="close">Annuler</button></div>';
   }else if(f.kind==="retype"){
     h="<h2>Corriger le motif</h2><p><strong>"+esc(aName(f.r.agentId))+"</strong><br>"+reqLine(f.r)+'</p><label class="f">Motif<select id="s-rt" data-f="type">'+typeOpts(f.type)+'</select></label><div class="row"><button class="btn pri" data-act="retypeok">Enregistrer</button><button class="btn" data-act="close">Annuler</button></div>';
   }else if(f.kind==="ag"){
@@ -454,16 +481,18 @@ function updVerdict(){
 }
 function copy(text){try{navigator.clipboard.writeText(text).then(function(){toast("Copié. Colle-le dans ton message.")},function(){toast("Copie impossible sur cet appareil.")})}catch(e){toast("Copie impossible sur cet appareil.")}}
 function hrSel(){return S.requests.filter(function(r){return r.status==="approved"&&!r.hrSentAt&&!S.hrOff[r.id]}).sort(function(a,b){return a.from<b.from?-1:1})}
-function hrText(rows){return"Congés validés - GL CAP 3000 - Byblos Sécurité Group\nÉtabli le "+fmtS(today())+"\n\n"+rows.map(function(r){var a=agent(r.agentId);return"- "+aName(r.agentId)+(a&&a.poste?" ("+a.poste+")":"")+" : "+(TYPES[r.type]||r.type)+(r.half?", le "+fmtS(r.from)+halfTxt(r):", du "+fmtS(r.from)+" au "+fmtS(r.to))+", "+fmtJ(dur(r))+(r.type==="CP"?" jour(s) de CP":" jour(s) hors CP")}).join("\n")}
-function makePdf(rows){
+function hrText(rows,sws){sws=sws||[];return"Congés validés - GL CAP 3000 - Byblos Sécurité Group\nÉtabli le "+fmtS(today())+"\n\n"+(sws.length?"Échanges de vacation validés :\n"+sws.map(function(x){return"- "+aName(x.from)+" donne sa vacation du "+fmtS(x.give)+" à "+aName(x.to)+(x.take?" et reprend la sienne du "+fmtS(x.take):"")}).join("\n")+"\n\n":"")+rows.map(function(r){var a=agent(r.agentId);return"- "+aName(r.agentId)+(a&&a.poste?" ("+a.poste+")":"")+" : "+(TYPES[r.type]||r.type)+(r.half?", le "+fmtS(r.from)+halfTxt(r):", du "+fmtS(r.from)+" au "+fmtS(r.to))+", "+fmtJ(dur(r))+(r.type==="CP"?" jour(s) de CP":" jour(s) hors CP")}).join("\n")}
+function makePdf(rows,sws){sws=sws||[];
   var doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"}),y=18;
   var cols=[["Agent",14],["Poste",78],["Motif",122],["Du",178],["Au",206],["Jours",234],["Validé le",254]];
   function head(){doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("Congés validés - GL CAP 3000",14,y);doc.setFontSize(10);doc.setFont("helvetica","normal");doc.text("Byblos Sécurité Group - établi le "+fmtS(today()),14,y+6);y+=16;
     doc.setFont("helvetica","bold");cols.forEach(function(c){doc.text(c[0],c[1],y)});doc.setLineWidth(.4);doc.line(14,y+2,283,y+2);y+=8;doc.setFont("helvetica","normal")}
   head();
   rows.forEach(function(r){if(y>185){doc.addPage();y=18;head()}var a=agent(r.agentId);
-    var v=[aName(r.agentId),a&&a.poste?a.poste:"",TYPES[r.type]||r.type,fmtS(r.from),fmtS(r.to),String(dur(r)),r.decidedAt?fmtDT(r.decidedAt).slice(0,10):""];
+    var v=[aName(r.agentId),a&&a.poste?a.poste:"",(TYPES[r.type]||r.type)+halfTxt(r),fmtS(r.from),fmtS(r.to),fmtJ(dur(r)),r.decidedAt?fmtDT(r.decidedAt).slice(0,10):""];
     v.forEach(function(t,i){doc.text(String(t).slice(0,30),cols[i][1],y)});doc.setLineWidth(.1);doc.line(14,y+2.5,283,y+2.5);y+=8});
+  if(sws.length){if(y>165){doc.addPage();y=18}y+=6;doc.setFont("helvetica","bold");doc.text("Échanges de vacation validés",14,y);doc.setFont("helvetica","normal");y+=7;
+    sws.forEach(function(x){if(y>190){doc.addPage();y=18}doc.text(aName(x.from)+" donne sa vacation du "+fmtS(x.give)+" à "+aName(x.to)+(x.take?" et reprend la sienne du "+fmtS(x.take):""),14,y);y+=7})}
   if(y>170){doc.addPage();y=18}
   y+=8;doc.text(rows.length+" absence"+(rows.length>1?"s":"")+" - "+rows.reduce(function(s,r){return s+(r.type==="CP"?nDays(r):0)},0)+" jours de CP décomptés au total (hors dimanches et jours fériés)",14,y);
   y+=14;doc.text("Le responsable sûreté :",200,y);doc.line(200,y+16,270,y+16);
@@ -555,12 +584,20 @@ var A={
   teamset:function(){var v=String($("#c-team").value||"").trim();if(v.length<6){toast("Le code d'équipe doit faire au moins 6 caractères.");return}
     call("ct_team_set",{p_new:v}).then(function(j){if(!j)return;S.team=v;store("ct_team",v);toast("Code d'équipe changé. Donne le nouveau à ton équipe.");render(true)})},
   /* HR */
-  pdf:function(){var rows=hrSel();if(!rows.length){toast("Coche au moins un congé.");return}
+  pdf:function(){var rows=hrSel(),sws=hrSwaps();if(!rows.length&&!sws.length){toast("Coche au moins un congé ou un échange.");return}
     if(!window.jspdf){toast("Le PDF n'a pas pu se charger. Utilise « Copier le récap ».");return}
-    try{makePdf(rows).save("conges-valides-GL-CAP-3000-"+today()+".pdf");toast("PDF téléchargé. Pense à marquer les congés comme transmis après l'envoi.")}catch(e){toast("Le PDF n'a pas pu être créé.")}},
-  copyhr:function(){var rows=hrSel();if(!rows.length){toast("Coche au moins un congé.");return}copy(hrText(rows))},
-  hrsent:function(){var rows=hrSel();if(!rows.length){toast("Coche au moins un congé.");return}
-    act("ct_hr_sent",{p_ids:rows.map(function(r){return r.id})},rows.length+" congé"+(rows.length>1?"s":"")+" marqué"+(rows.length>1?"s":"")+" comme transmis.")}
+    try{makePdf(rows,sws).save("conges-valides-GL-CAP-3000-"+today()+".pdf");toast("PDF téléchargé. Pense à marquer les congés comme transmis après l'envoi.")}catch(e){toast("Le PDF n'a pas pu être créé.")}},
+  copyhr:function(){var rows=hrSel(),sws=hrSwaps();if(!rows.length&&!sws.length){toast("Coche au moins un congé ou un échange.");return}copy(hrText(rows,sws))},
+  hrsent:function(){var rows=hrSel(),sws=hrSwaps();if(!rows.length&&!sws.length){toast("Coche au moins un congé ou un échange.");return}
+    var n=rows.length+sws.length,msg=n+" élément"+(n>1?"s":"")+" marqué"+(n>1?"s":"")+" comme transmis.";
+    (sws.length?call("ct_swap_hr_sent",{p_ids:sws.map(function(x){return x.id})}):Promise.resolve({})).then(function(j){if(!j)return;
+      if(rows.length)act("ct_hr_sent",{p_ids:rows.map(function(r){return r.id})},msg);else{toast(msg);load()}})},
+  swapnew:function(){openSheet({kind:"swap",to:"",give:"",take:"",note:""})},
+  swapsend:function(){var f=S.sheet;if(!f.to||!f.give){toast("Choisis le collègue et la date de ta vacation.");return}if(f.take&&f.take===f.give){toast("Les deux dates doivent être différentes.");return}if(S.busy)return;S.busy=true;
+    act("ct_swap_create",{p_to:f.to,p_give:f.give,p_take:f.take||null,p_note:String(f.note||"").slice(0,300)},"Échange proposé à "+aName(f.to)+".").then(function(ok){S.busy=false;if(ok)closeSheet()})},
+  swapans:function(d){act("ct_swap_answer",{p_id:d.id,p_accept:d.ok==="1"},d.ok==="1"?"Échange accepté. Le responsable doit encore valider.":"Échange refusé.")},
+  swapdec:function(d){act("ct_swap_decide",{p_id:d.id,p_status:d.s},d.s==="approved"?"Échange validé.":"Échange refusé.")},
+  swapcancel:function(d){act("ct_swap_cancel",{p_id:d.id},"Échange annulé.")}
 };
 document.addEventListener("click",function(e){
   if(e.target.id==="sheet"){closeSheet();return}
@@ -570,6 +607,7 @@ document.addEventListener("input",function(e){var el=e.target,d=el.dataset;
   if(d.f&&S.sheet){S.sheet[d.f]=el.value;if(S.sheet.kind==="req"){if(d.f==="from"&&(!S.sheet.to||S.sheet.to<el.value)){S.sheet.to=el.value;var t=$("#s-to");if(t)t.value=el.value}updVerdict()}}
   else if(d.fc&&S.sheet){S.sheet[d.fc]=el.checked}
   else if(d.hr){if(el.checked)delete S.hrOff[d.hr];else S.hrOff[d.hr]=true}
+  else if(d.hrs){if(el.checked)delete S.hrOffS[d.hrs];else S.hrOffS[d.hrs]=true}
   else if(S.draft){if(d.d)S.draft[d.d]=el.value;else if(d.q!=null&&d.q!=="")S.draft.quotas[d.q]=el.value;else if(d.b!=null&&d.k)S.draft.blocked[+d.b][d.k]=el.value}});
 document.addEventListener("focusout",function(){if(S.dirty){S.dirty=false;setTimeout(function(){render()},60)}});
 document.addEventListener("submit",function(e){e.preventDefault()});
