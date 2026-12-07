@@ -248,7 +248,7 @@ function vLogin(){
   }else{
     var a=L.pick;
     h+="<h2>"+esc(a.name)+"</h2>"+(a.has_pin?
-        '<label class="f">Ton code personnel<input type="password" inputmode="numeric" id="l-pin" autocomplete="off" data-enter="lgo"></label>':
+        '<label class="f">Ton code personnel<input type="password" inputmode="numeric" id="l-pin" autocomplete="off" data-enter="lgo"></label><p class="small muted">Code oublié ? Demande à ton responsable de le réinitialiser : tu en choisiras un nouveau à ta prochaine connexion.</p>':
         '<p class="small muted">Première connexion : choisis ton code personnel, 4 chiffres ou plus. Toi seul le connais.</p><label class="f">Nouveau code<input type="password" inputmode="numeric" id="l-pin" autocomplete="off"></label><label class="f">Encore une fois<input type="password" inputmode="numeric" id="l-pin2" autocomplete="off" data-enter="lgo"></label>')+
       '<label class="row"><input class="check" type="checkbox" id="l-keep"> Rester connecté sur cet appareil</label><p class="small muted">Ne coche pas cette case sur un poste partagé comme le PC sécurité.</p>'+msg+
       '<div class="row"><button class="btn pri" data-act="lgo">Se connecter</button><button class="btn" data-act="lback">Retour</button></div>';
