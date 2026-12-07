@@ -117,6 +117,10 @@ textarea{min-height:64px;resize:vertical}
 "use strict";
 /* Public project address and publishable key: safe to ship, every call is checked by the database. */
 var SB_URL="https://lxmpiiwgofmpcbdbhens.supabase.co",SB_KEY="sb_publishable_MOnmoccuJcQVvMJ4WbigzA_DnvN0-fZ";
+/* Rappels de la date limite : bandeau du 5 au 17, notifications le 5, le 10 et le 15 (envoyées par la base). Clé publique VAPID : sans risque à publier. */
+var DEADLINE=17,REMIND_FROM=5,VAPID_PUB="BJvJmV49ewrZ_wHPFMtkIe3t9-pRg6eCu01Y4wLILgXICmYpkyD5BhBODYfiov3zQib4IrcoeyONA0aDDQwdygE";
+var MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+var P={sup:false,ios:false,mob:false,app:false,perm:"default",on:false,sub:null,synced:false,busy:false};
 var TYPES={CP:"Congés payés",ABS:"Absence (indisponibilité)",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUTRE:"Autre"};
 var now0=new Date();
 var S={token:null,team:null,ready:false,neterr:false,busy:false,login:{step:"team",agents:[],pick:null,msg:""},
@@ -200,7 +204,7 @@ function load(){
     if(!j||j.error){doLogout(true);return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.today=j.today;S.config=j.config;
     S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,hasPin:a.has_pin,locked:a.locked}});
-    S.requests=j.requests||[];S.hist=j.history||[];S.ready=true;
+    S.requests=j.requests||[];S.hist=j.history||[];S.ready=true;pushSync();
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();
   },function(){S.neterr=true;render()});
@@ -208,7 +212,7 @@ function load(){
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t)store("ct_tok",t,!keep)}
 function doLogout(silent){
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
-  setToken(null);S.ready=false;S.sheet=null;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
+  setToken(null);S.ready=false;S.sheet=null;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":""};
   startLogin();
 }
@@ -221,6 +225,45 @@ function startLogin(){
   },function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)});
 }
 
+/* ---------- Rappels de la date limite ---------- */
+function vDeadline(){
+  if(!S.today)return"";var p=S.today.split("-"),d=+p[2],m=+p[1];
+  if(!d||!m||d<REMIND_FROM||d>DEADLINE)return"";
+  var nx=MOIS[m%12],left=DEADLINE-d;
+  return'<p class="note">'+(left>0?"<b>Date limite le "+DEADLINE+"</b> pour poser tes congés et indisponibilités de "+nx+" : plus que "+left+" jour"+(left>1?"s":"")+".":"<b>Dernier jour aujourd'hui</b> pour poser tes congés et indisponibilités de "+nx+".")+" Après, ta demande sera étudiée selon les possibilités.</p>";
+}
+function vPushCard(){
+  if(!P.mob||P.on)return"";
+  var t="<h3>Rappels du "+DEADLINE+"</h3>";
+  if(P.ios&&!P.app)return'<section class="card">'+t+'<p class="small">Pour recevoir un rappel le 5, le 10 et le 15 du mois sur ton iPhone : touche le bouton Partager, choisis « Sur l\'écran d\'accueil », puis ouvre CongésTeam depuis la nouvelle icône.</p></section>';
+  if(!P.sup)return"";
+  if(P.perm==="denied")return'<section class="card">'+t+'<p class="small muted">Les notifications sont bloquées pour CongésTeam sur ce téléphone. Pour recevoir les rappels, autorise-les dans les réglages du téléphone.</p></section>';
+  return'<section class="card">'+t+'<p class="small">Reçois une notification le 5, le 10 et le 15 du mois pour penser à poser tes congés et indisponibilités avant le '+DEADLINE+'.</p><button class="btn pri" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les rappels</button></section>";
+}
+function vPushAccount(){
+  if(!P.mob||!P.sup)return"";
+  if(P.on)return'<p class="small">Rappels du '+DEADLINE+' : activés sur ce téléphone.</p><button class="btn sm" data-act="pushoff" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Désactiver les rappels</button>";
+  if(P.perm==="denied")return'<p class="small muted">Rappels du '+DEADLINE+' : notifications bloquées dans les réglages du téléphone.</p>';
+  return'<p class="small">Rappels du '+DEADLINE+' : désactivés sur ce téléphone.</p><button class="btn sm" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les rappels</button>";
+}
+function b64u(s){var b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+function pushInit(){
+  var ua=navigator.userAgent||"";
+  P.ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  P.mob=P.ios||/Android/i.test(ua);
+  P.app=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+  P.sup="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+  if(!("serviceWorker" in navigator))return;
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    if(!P.sup)return;
+    P.perm=Notification.permission;
+    return reg.pushManager.getSubscription().then(function(sub){P.sub=sub;P.on=!!sub&&P.perm==="granted";pushSync();render();if(S.sheet)renderSheet()});
+  }).catch(function(){});
+}
+function pushSync(){if(!P.on||!P.sub||P.synced||!S.token||!S.ready)return;P.synced=true;rpc("ct_push_subscribe",{p_token:S.token,p_sub:P.sub.toJSON()}).catch(function(){P.synced=false})}
+function pushDone(){P.busy=false;render(true);if(S.sheet)renderSheet()}
+ERR.sub="Activation des rappels impossible sur cet appareil.";
+
 /* ---------- Rendering ---------- */
 function render(force){
   var ae=document.activeElement,m=$("#main");
@@ -230,12 +273,12 @@ function render(force){
     m.innerHTML='<section class="card"><p class="muted">'+(S.neterr?"Connexion impossible pour le moment.":"Chargement des congés…")+"</p>"+(S.neterr?'<button class="btn" data-act="retry">Réessayer</button>':"")+"</section>";return}
   var me=agent(S.me);
   $("#who").innerHTML='<button class="who" data-act="account">'+(me?esc(me.name)+(me.poste?" · "+esc(me.poste):""):"Mon compte")+"</button>";
-  $("#notes").innerHTML=S.neterr?'<p class="note">Connexion perdue : ce qui est affiché peut ne pas être à jour.</p>':"";
+  $("#notes").innerHTML=(S.neterr?'<p class="note">Connexion perdue : ce qui est affiché peut ne pas être à jour.</p>':"")+vDeadline();
   var pend=S.requests.filter(function(r){return r.status==="pending"}).length;
   var tabs=[["cal","Calendrier"],["mes","Mes demandes"]];if(S.mgr)tabs.push(["mgr","Responsable"]);
   $("#tabs").style.display="";
   $("#tabs").innerHTML=tabs.map(function(t){return'<button role="tab" data-act="tab" data-t="'+t[0]+'" aria-selected="'+(S.tab===t[0])+'">'+t[1]+(t[0]==="mgr"&&pend?'<span class="badge">'+pend+"</span>":"")+"</button>"}).join("");
-  m.innerHTML=S.tab==="cal"?vCal():S.tab==="mes"?vMes():vMgr();
+  m.innerHTML=S.tab==="cal"?vCal():S.tab==="mes"?vPushCard()+vMes():vMgr();
 }
 function vLogin(){
   var L=S.login,msg=L.msg?'<p class="v bad">'+esc(L.msg)+"</p>":"",h='<section class="card">';
@@ -347,7 +390,7 @@ function renderSheet(){
   var f=S.sheet,h="";if(!f){closeSheet();return}
   if(f.kind==="account"){
     var me=agent(S.me);
-    h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p><div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
+    h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p>'+vPushAccount()+'<div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
   }else if(f.kind==="req"){
     h="<h2>Demande de congé ou d'absence</h2>";
     if(f.any)h+='<label class="f">Agent<select id="s-ag" data-f="agentId"><option value="">Choisir</option>'+actives().map(function(a){return'<option value="'+a.id+'"'+(a.id===f.agentId?" selected":"")+">"+esc(a.name)+"</option>"}).join("")+"</select></label>";
@@ -429,6 +472,27 @@ var A={
   retry:function(){S.neterr=false;render(true);load()},
   account:function(){openSheet({kind:"account"})},
   logout:function(){doLogout(false)},
+  pushon:function(){
+    if(P.busy||!P.sup)return;P.busy=true;
+    var pr;try{pr=Notification.requestPermission()}catch(e){pr=null}
+    render(true);if(S.sheet)renderSheet();
+    Promise.resolve(pr&&pr.then?pr:Notification.permission).then(function(perm){
+      P.perm=perm;if(perm!=="granted")throw new Error("perm");
+      return navigator.serviceWorker.ready;
+    }).then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)})})
+    }).then(function(sub){P.sub=sub;return call("ct_push_subscribe",{p_sub:sub.toJSON()})
+    }).then(function(j){if(j){P.on=true;P.synced=true;toast("Rappels activés sur ce téléphone.")}
+    }).catch(function(){toast(P.perm==="denied"?"Notifications refusées. Tu peux les autoriser dans les réglages du téléphone.":P.perm==="granted"?"Activation impossible pour le moment. Réessaie plus tard.":"Rappels non activés.")
+    }).then(pushDone);
+  },
+  pushoff:function(){
+    if(P.busy)return;P.busy=true;var s=P.sub,ep=s&&s.endpoint;
+    Promise.resolve(s?s.unsubscribe():true).catch(function(){}).then(function(){
+      P.on=false;P.sub=null;P.synced=false;
+      if(ep)call("ct_push_unsubscribe",{p_endpoint:ep});
+      toast("Rappels désactivés sur ce téléphone.");
+    }).then(pushDone);
+  },
   /* login */
   teamok:function(){var v=String($("#l-team").value||"").trim();if(!v)return;S.login.msg="";
     rpc("ct_team",{p_team:v}).then(function(j){
@@ -508,6 +572,7 @@ setInterval(function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet&&!S.draft
   S.team=store("ct_team");
   S.token=store("ct_tok",undefined,true)||store("ct_tok");
   if(S.token){render(true);load()}else startLogin();
+  pushInit();
 })();
 </script>
 </body>
