@@ -59,6 +59,7 @@ table{border-collapse:separate;border-spacing:0;width:100%}
 .cell.ADS,.cell.CAM,.cell.PREVOL,.cell.NONE{background:#DCE6F1}
 .cell.split{background:linear-gradient(90deg,#DCE6F1 0 90%,#FFC000 90%)}
 .cell.CP{background:#FFF2CC}.cell.OFF,.cell.FERME{background:#D9D9D9;color:#3f4a51}.cell.DISPO{background:#C6E0B4}
+.cell.ABS{background:#E4DCEF}.cell.virt{border:2px dashed #6f7d85}.cell.canvas{color:#8a979d}.cell.req{box-shadow:inset 0 -3px 0 #a86400}
 .cell.al-r{border-color:#b1362d}.cell.al-o{border-color:#c07600}
 .cell .mark{position:absolute;right:3px;top:2px;min-width:14px;height:14px;border-radius:7px;background:#b1362d;color:#fff;font-size:10px;line-height:14px;text-align:center;font-weight:700}
 .cell .mark.o{background:#8f5400}
@@ -98,6 +99,9 @@ label.c input{width:20px;height:20px;accent-color:var(--accent)}
 .dline .n{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .dline .n small{display:block;font-weight:500;color:var(--muted);font-size:11px}
 .dsum{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.lv{display:flex;flex-wrap:wrap;gap:2px 10px;padding:5px 0;border-bottom:1px solid var(--line)}.lv:last-of-type{border-bottom:0}
+.lv i{font-style:normal;font-weight:700;font-size:11px;width:72px}.lv i.ok{color:var(--ok)}.lv i.wait{color:var(--warn)}.lv b{width:150px}
+.prep h3{margin-top:10px}.prep p{margin:4px 0}
 a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-flex;align-items:center}
 @media (max-width:700px){.page{padding:10px;gap:10px}h1{font-size:22px}h2{font-size:18px}.al .who{width:auto}.al .txt{flex-basis:100%;min-width:0}
 .grid{min-width:980px}.grid colgroup col:first-child{width:88px!important}.grid td{padding:2px}.cell{padding:0 4px}.cell .h{font-size:12.5px}.cell .s{font-size:11px}.btn.sm{min-height:40px}}
@@ -118,7 +122,10 @@ var PNAME={CDP:"CDP",SSIAP:"SSIAP",PTX:"Pointeau",ADS:"ADS",CAM:"Caméra",PREVOL
 var MONTHS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 var DOW=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
 
-var S={month:"2026-12",week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},draft:null,token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
+var LEAVE={CP:"CP",ABS:"Absence / indispo",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUTRE:"Autre"};
+var SHORT={ABS:"Absent",CSS:"Sans solde",RECUP:"Récup",EXC:"Congé exc.",MAR:"Mariage",DEC:"Décès",AUTRE:"Absent"};
+
+var S={month:"2026-12",week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},abs:{},absList:[],swaps:[],opened:false,cgOpen:false,prepOpen:!window.matchMedia("(max-width:700px)").matches,draft:null,token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
 var NARROW=window.matchMedia("(max-width:700px)");
 
 /* ---------- dates & numbers ---------- */
@@ -141,7 +148,13 @@ function weeks(m){var days=monthDays(m),w=monday(days[0]),out=[];while(w<=days[d
 function holiday(d){var x=d.slice(5);return x==="12-25"||x==="01-01"}
 
 /* ---------- model ---------- */
-function get(a,d){return S.cells[a+"|"+d]||null}
+function virt(k){var x=S.abs[k];if(!x||x.st!=="approved"||x.half)return null;
+  var o={a:x.a,d:x.d,k:"ABS",s:null,e:null,pm:0,h:0,p:null,p2:null,hb:false,dispo:false,prot:false,note:x.note||"",virt:x.t};
+  if(x.t==="CP"){if(dow(x.d)===6||holiday(x.d))o.k="OFF";else{o.k="CP";o.h=5.83}}
+  return o}
+function get(a,d){var k=a+"|"+d;return S.cells[k]||virt(k)}
+function allCells(){var o={};Object.keys(S.abs).forEach(function(k){var v=virt(k);if(v)o[k]=v});return Object.assign(o,S.cells)}
+function leaveText(x){return(LEAVE[x.t]||x.t)+(x.half==="AM"?" (matin)":x.half==="PM"?" (après-midi)":"")}
 function agent(id){return S.agents.filter(function(a){return a.id===id})[0]}
 function isWork(s){return !!s&&(s.k==="VAC"||s.k==="FOR")}
 function paid(s,a){return a.pp&&s.k==="VAC"?s.pm/60:0}
@@ -207,6 +220,24 @@ function computeAlerts(cells){
     closeRun();
     Object.keys(crossed).forEach(function(w){push("sem48","r",ag.id,[crossed[w]],num(week[w]),hh(week[w])+" sur la semaine du "+dm(w)+" au "+dm(add(w,6))+". Maximum 48 h.")});
   });
+  Object.keys(S.abs).forEach(function(k){
+    var x=S.abs[k],s=cells[k];if(!s||s.virt||!agent(x.a))return;
+    var what=leaveText(x),note=x.note?" Note : « "+x.note+" »":"",val=x.st+x.t+x.half+s.k+(s.s||"")+(s.e||""),
+      shift=s.k==="VAC"?"Vacation "+s.s+"–"+s.e:"Formation";
+    if(x.st==="approved"){
+      if(isWork(s)){if(!x.half||s.k==="FOR"||(x.half==="AM"?toMin(s.s)<780:span(s)[1]>780))push("conge",x.t==="CP"?"r":"o",x.a,[x.d],val,shift+" alors que CongésTeam a validé : "+what+"."+note)}
+      else if(!x.half&&x.t==="CP"&&s.k==="OFF"&&dow(x.d)!==6&&!holiday(x.d))push("conge","o",x.a,[x.d],val,"CP validé dans CongésTeam mais la case est en OFF."+note);
+      else if(!x.half&&x.t!=="CP"&&s.k==="CP")push("conge","o",x.a,[x.d],val,"CP au planning alors que CongésTeam a validé : "+what+"."+note);
+    }else if(x.st==="pending"){
+      if(isWork(s))push("attente","o",x.a,[x.d],val,shift+" : demande en attente dans CongésTeam ("+what+"). Réponds-y d'abord."+note);
+    }else if(x.t==="CP"&&s.k==="CP")push("annul","o",x.a,[x.d],val,"CP au planning mais la demande a été annulée dans CongésTeam.");
+  });
+  function vac(a,d){var s=cells[a+"|"+d];return!!s&&s.k==="VAC"}
+  S.swaps.forEach(function(w){
+    if(!agent(w.from)||!agent(w.to))return;
+    function chk(d,a,b){if(vac(a,d)&&(w.give===w.take||!vac(b,d)))push("swap","o",a,[d],b+d,"Échange validé dans CongésTeam : cette vacation passe à "+agent(b).n+". Vérifie qu'il est reporté.")}
+    chk(w.give,w.from,w.to);if(w.take&&w.take!==w.give)chk(w.take,w.to,w.from);
+  });
   var cam={};
   Object.keys(cells).forEach(function(k){var s=cells[k];if(s.k==="VAC"&&s.p==="CAM"){var w=monday(s.d);(cam[w]=cam[w]||{n:0,who:{}}).n++;cam[w].who[s.a]=1}});
   Object.keys(cam).forEach(function(w){var c=cam[w],ids=Object.keys(c.who);
@@ -214,7 +245,7 @@ function computeAlerts(cells){
   out.sort(function(x,y){return x.level===y.level?(x.dates[0]<y.dates[0]?-1:x.dates[0]>y.dates[0]?1:0):(x.level==="r"?-1:1)});
   return out;
 }
-function monthAlerts(){return computeAlerts(S.cells).filter(function(a){return a.dates.some(function(d){return d.slice(0,7)===S.month})})}
+function monthAlerts(){return computeAlerts(allCells()).filter(function(a){return a.dates.some(function(d){return d.slice(0,7)===S.month})})}
 
 /* ---------- need covered (same maths as the RECAP sheet) ---------- */
 function dayCalc(d){
@@ -242,17 +273,23 @@ function agentSum(ag,days){var o={h:0,paid:0,work:0,off:0,cp:0,extra:0};
 /* ---------- rendering ---------- */
 function shownAgents(){var days=monthDays(S.month);return S.agents.filter(function(a){return a.active!==false||days.some(function(d){return get(a.id,d)})})}
 function cellHtml(ag,d,marks){
-  var s=get(ag.id,d),out=d.slice(0,7)!==S.month,cls="cell",a="",b="",tip=[];
-  if(!s){cls+=" empty";a=out?"":"+"}
+  var s=get(ag.id,d),out=d.slice(0,7)!==S.month,cls="cell",a="",b="",tip=[],x=out?null:S.abs[ag.id+"|"+d];
+  if(!s){cls+=" empty";a=out?"":S.opened?"OFF":"+";if(S.opened&&!out)cls+=" canvas"}
+  else if(s.virt){cls+=" virt "+(s.k==="ABS"?"ABS":s.k);
+    if(s.k==="CP"){a="CP";b=hh(s.h)+" · congé"}else if(s.k==="OFF"){a="OFF";b="en congé"}else{a=SHORT[s.virt]||"Absent";b="validé"}}
   else if(s.k==="VAC"){cls+=" "+(s.p||"NONE")+(s.p2?" split":"");a=s.s+"–"+s.e;
     b=hh(s.h)+" · "+(s.p?PNAME[s.p]:"poste ?")+(s.p2?" → CDP":"");if(s.hb)b='<span class="plus">En plus</span> · '+hh(s.h)}
   else if(s.k==="OFF"){if(s.dispo){cls+=" DISPO";a="OFF";b="dispo non posée"}else{cls+=" OFF";a="OFF";if(s.prot)b="indispo (protégée)"}}
   else if(s.k==="CP"){cls+=" CP";a="CP";b=hh(s.h)}
   else if(s.k==="FOR"){cls+=" FOR";a="Formation";b=hh(s.h)}
   else{cls+=" FERME";a="Fermé"}
+  if(x&&x.st!=="cancelled"){
+    tip.push("CongésTeam : "+leaveText(x)+(x.st==="approved"?", validé":", en attente"));
+    if(!(s&&s.virt)&&(x.st==="pending"||x.half)){cls+=" req";if(!isWork(s))b=x.st==="pending"?"demandé":x.half==="AM"?"absent matin":"absent a.-midi"}
+  }
   var m=marks[ag.id+"|"+d];if(m)cls+=" al-"+m.level;
   if(out)cls+=" out";
-  if(s&&s.note)tip.push(s.note);if(m)tip=tip.concat(m.texts);
+  if(s&&s.note&&!s.virt)tip.push(s.note);else if(x&&x.note)tip.push(x.note);if(m)tip=tip.concat(m.texts);
   return'<button type="button" class="'+cls+'"'+(out?" disabled":' data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'"')+' title="'+esc(tip.join("\n"))+'" aria-label="'+esc(ag.n+" "+dlong(d)+" "+(s?a+" "+b.replace(/<[^>]+>/g,""):"vide"))+'">'+
     (a?'<span class="h">'+a+"</span>":"")+(b?'<span class="s">'+b+"</span>":"")+(m&&!out?'<span class="mark '+(m.level==="o"?"o":"")+'">!</span>':"")+"</button>";
 }
@@ -261,13 +298,56 @@ function alertRow(x,done){
   var fix=!done&&x.type!=="camrot"&&d.slice(0,7)===S.month?'<button type="button" class="btn sm" data-act="edit" data-a="'+esc(x.a)+'" data-d="'+d+'">Corriger</button>':"";
   return'<div class="al '+(done?"done":x.level)+'"><b>'+(x.level==="r"?"ROUGE":"ORANGE")+'</b><span class="who">'+esc(x.type==="camrot"?"Caméra":(ag?ag.n:""))+(x.type==="camrot"?"":" · "+dshort(d))+'</span><span class="txt">'+esc(x.text)+'</span>'+fix+'<button type="button" class="btn sm" data-act="'+(done?"unok":"ok")+'" data-k="'+esc(x.key)+'">'+(done?"Annuler":"J'accepte")+"</button></div>";
 }
+/* ---------- month: leave from CongésTeam, new month ---------- */
+function monthName(m){return MONTHS[+m.slice(5)-1]}
+function cap(t){return t.charAt(0).toUpperCase()+t.slice(1)}
+function leaveRanges(){
+  var list=S.absList.filter(function(x){return x.st!=="cancelled"&&x.d.slice(0,7)===S.month&&agent(x.a)}).sort(function(p,q){var A=p.a+p.st+p.t+p.half,B=q.a+q.st+q.t+q.half;return A<B?-1:A>B?1:p.d<q.d?-1:1}),out=[],cur=null;
+  list.forEach(function(x){if(cur&&cur.a===x.a&&cur.st===x.st&&cur.t===x.t&&cur.half===x.half&&add(cur.to,1)>=x.d){cur.to=x.d;return}
+    cur={a:x.a,st:x.st,t:x.t,half:x.half,from:x.d,to:x.d,note:x.note};out.push(cur)});
+  return out.sort(function(p,q){return p.from<q.from?-1:p.from>q.from?1:agent(p.a).n<agent(q.a).n?-1:1});
+}
+function leaveBox(){
+  var r=leaveRanges();if(!r.length)return"";
+  var ok=r.filter(function(x){return x.st==="approved"}).length,w=r.length-ok;
+  return'<details class="box" id="cgbox"'+(S.cgOpen?" open":"")+'><summary>CongésTeam, '+monthName(S.month)+" : "+ok+" validée"+(ok>1?"s":"")+", "+w+" en attente</summary>"+
+    r.map(function(x){return'<div class="lv"><i class="'+(x.st==="approved"?"ok":"wait")+'">'+(x.st==="approved"?"VALIDÉ":"EN ATTENTE")+"</i><b>"+esc(agent(x.a).n)+"</b><span>"+(x.from===x.to?"le "+dm(x.from):"du "+dm(x.from)+" au "+dm(x.to))+" · "+esc(leaveText(x))+(x.note?' <span class="muted">« '+esc(x.note)+' »</span>':"")+"</span></div>"}).join("")+
+    '<p class="small"><a class="app" href="../">Ouvrir CongésTeam</a></p></details>';
+}
+function hhmm(m){return("0"+Math.floor(m/60)).slice(-2)+":"+("0"+m%60).slice(-2)}
+function junction(){
+  var last=add(S.month+"-01",-1),from=add(last,-6);
+  var filled=Object.keys(S.cells).some(function(k){var d=k.slice(-10);return d>=from&&d<=last});
+  if(!filled)return'<p class="muted">'+cap(monthName(last.slice(0,7)))+" n'est pas rempli : raccord impossible pour l'instant.</p>";
+  var rows=shownAgents().map(function(ag){
+    var d=last,run=0,h=0,s;while(isWork(s=get(ag.id,d))&&run<14){run++;h+=counted(s,ag);d=add(d,-1)}
+    if(!run)return"";
+    var e=get(ag.id,last),early="";
+    if(e.k==="VAC"){var m=span(e)[1]+660-1440;if(m>420)early=" · le 1er, pas avant "+hhmm(m)}
+    var left=Math.max(0,6-run);
+    return'<div class="lv"><b>'+esc(ag.n)+"</b><span>"+run+" jour"+(run>1?"s":"")+" d'affilée au "+dm(last)+" ("+hh(h)+") → "+(!left?"repos le 1er (6 jours de suite)":48-h<6?"repos le 1er (limite des 48 h)":"encore "+left+" jour"+(left>1?"s":"")+" et "+hh(48-h)+" au plus avant repos")+early+"</span></div>"}).join("");
+  return rows||'<p class="muted">Tout le monde est au repos le '+dm(last)+" : rien à surveiller.</p>";
+}
+function monthBox(){
+  var days=monthDays(S.month),empty=!days.some(function(d){return S.agents.some(function(a){return!!S.cells[a.id+"|"+d]})});
+  var name=cap(monthName(S.month))+" "+S.month.slice(0,4);
+  if(!S.opened){
+    if(!empty)return"";
+    return'<div class="dsum"><b>'+name+' n\'est pas encore ouvert.</b><div>« Nouveau mois » pose la toile (tout en OFF), affiche les congés de CongésTeam et prépare le raccord avec le mois d\'avant.</div><div><button type="button" class="btn pri" data-act="newmonth">Nouveau mois</button></div></div>';
+  }
+  var nn=days.filter(function(d){return S.need[d]}).length;
+  return'<details class="box prep" id="prepbox"'+(S.prepOpen?" open":"")+'><summary>Préparer '+monthName(S.month)+"</summary>"+
+    "<h3>Raccord avec le mois d'avant</h3>"+junction()+
+    "<h3>Avant de remplir</h3><p>• Demande les dispos du mois aux temps partiels (ne reprends pas celles du mois d'avant).</p><p>• Réponds aux demandes en attente dans CongésTeam.</p><p>• Besoins : "+(nn===days.length?"saisis pour tout le mois.":nn?nn+" jours saisis sur "+days.length+".":"pas encore saisis dans l'appli.")+"</p></details>";
+}
+
 function planView(){
   var ws=weeks(S.month),now=today();if(!S.week||ws.indexOf(S.week)<0)S.week=now.slice(0,7)===S.month?monday(now):ws[0];
   var al=monthAlerts(),open=al.filter(function(a){return !S.ok[a.key]});
   function inWeek(a,w){var end=add(w,6);return a.dates.some(function(d){return d>=w&&d<=end&&d.slice(0,7)===S.month})}
   var days=[];for(var i=0;i<7;i++)days.push(add(S.week,i));
   var inM=days.filter(function(d){return d.slice(0,7)===S.month}),mdays=monthDays(S.month);
-  var html='<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
+  var html=monthBox()+leaveBox()+'<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
     var n=open.filter(function(x){return inWeek(x,w)}),r=n.filter(function(x){return x.level==="r"}).length;
     return'<button type="button" class="btn sm" aria-pressed="'+(w===S.week)+'" data-act="week" data-w="'+w+'">'+(+a.slice(8))+" – "+dm(b)+(n.length?'<span class="badge'+(r?"":" o")+'">'+n.length+"</span>":"")+"</button>"}).join("")+"</div>";
   var wk=al.filter(function(x){return inWeek(x,S.week)}),wo=wk.filter(function(x){return !S.ok[x.key]}),wd=wk.filter(function(x){return S.ok[x.key]});
@@ -277,7 +357,7 @@ function planView(){
   var marks={};
   open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
-  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#DCE6F1","ADS / caméra / prévol"],["#FFF2CC","CP"],["#D9D9D9","Repos"],["#C6E0B4","Dispo non posée"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+"</div>";
+  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#DCE6F1","ADS / caméra / prévol"],["#FFF2CC","CP"],["#D9D9D9","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span></div>';
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
@@ -337,7 +417,7 @@ function header(){
   var y=S.month.slice(0,4),m=+S.month.slice(5);
   return'<div class="row between"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<a class="btn sm app" href="../">Congés</a><button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
     (DEMO?'<div class="demo">Essai : tu peux tout modifier, rien n\'est enregistré. Recharge la page pour revenir au planning de départ.</div>':"")+
-    '<div class="row"><button type="button" class="btn" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">Planning</button><button type="button" class="btn" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">Récap du mois</button></div>';
+    '<div class="row"><button type="button" class="btn" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">Planning</button><button type="button" class="btn" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">Récap du mois</button><button type="button" class="btn" data-act="pdfmenu">Fiches PDF</button></div>';
 }
 function loginView(){
   var L=S.login,h='<div class="login"><h2>Planning GL CAP 3000</h2><p class="muted">Réservé au responsable. Mêmes codes que CongésTeam.</p>';
@@ -365,8 +445,9 @@ function usualPost(a){var n={},best="ADS",b=0;Object.keys(S.cells).forEach(funct
 function openEditor(a,d){
   var s=get(a,d),p=s&&s.p?s.p:usualPost(a);
   var auto=s&&s.k==="VAC"?defPause(s.p,s.s,s.e):null;
+  var v=s&&s.virt;if(v)s=Object.assign({},s,{k:s.k==="ABS"?"OFF":s.k,note:""});
   S.draft={a:a,d:d,k:s?s.k:"VAC",p:s&&s.k==="VAC"?s.p:p,s:s&&s.s||"",e:s&&s.e||"",pm:s&&s.k==="VAC"&&s.pm!==auto?String(s.pm):"",hb:s?s.hb:false,hbTouched:!!s&&s.k==="VAC",dispo:s?s.dispo:false,prot:s?s.prot:false,note:s?s.note:""};
-  if(!s){var pr=presets(p,d)[0];if(pr){S.draft.s=pr[0];S.draft.e=pr[1]}}
+  if(!s||v){var pr=presets(p,d)[0];if(pr){S.draft.s=pr[0];S.draft.e=pr[1]}}
   drawEditor();
   var f=document.querySelector("#layer .chip[aria-pressed=true]")||document.querySelector("#layer button");if(f)f.focus();
 }
@@ -374,8 +455,8 @@ function closeEditor(){S.draft=null;document.getElementById("layer").innerHTML="
 function preview(){
   var f=S.draft,o=build(f.a,f.d,f),ag=agent(f.a);
   if(typeof o==="string")return'<div class="warn o">'+esc(o)+"</div>";
-  var cells=Object.assign({},S.cells),k=f.a+"|"+f.d,html="";
-  if(o)cells[k]=o;else delete cells[k];
+  var cells=allCells(),k=f.a+"|"+f.d,html="";
+  if(o)cells[k]=o;else{delete cells[k];if(virt(k))cells[k]=virt(k)}
   if(o&&o.k==="VAC")html+='<div class="res"><strong>'+hh(o.h)+"</strong>"+(o.pm?"Pause de "+(o.pm===60?"1 h":o.pm+" min")+" retirée":"Pas de pause retirée")+(paid(o,ag)?" · pause payée : "+hh(counted(o,ag))+" pour les limites":"")+(o.p2?" · dont 1,5 h de fermeture CDP":"")+"</div>";
   else if(o&&o.h)html+='<div class="res"><strong>'+hh(o.h)+"</strong></div>";
   var al=computeAlerts(cells).filter(function(x){return x.dates.indexOf(f.d)>=0&&(x.a===f.a||x.type==="camrot")});
@@ -384,6 +465,8 @@ function preview(){
 function drawEditor(){
   var f=S.draft,ag=agent(f.a),h='<div class="overlay" data-act="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="Saisie">';
   h+="<div><h2>"+esc(ag.n)+'</h2><div class="muted">'+dlong(f.d)+"</div></div>";
+  var key=f.a+"|"+f.d,x=S.abs[key];
+  if(x)h+='<div class="warn o">CongésTeam : '+esc(leaveText(x))+(x.st==="approved"?", validé":x.st==="pending"?", en attente":", annulé")+(x.note?" — « "+esc(x.note)+" »":"")+(!S.cells[key]&&virt(key)?"<br>La case vient du congé. Si tu enregistres, ta saisie la remplace.":"")+"</div>";
   h+='<div><b>Poste</b><div class="chips">'+POSTS.map(function(p){return'<button type="button" class="chip" style="background:'+p[2]+";color:"+p[3]+'" aria-pressed="'+(f.k==="VAC"&&f.p===p[0])+'" data-act="post" data-p="'+p[0]+'">'+p[1]+"</button>"}).join("")+"</div></div>";
   h+='<div class="chips">'+[["OFF","OFF","#D9D9D9"],["CP","CP","#FFF2CC"],["FOR","Formation","#FFC000"],["FERME","Fermé","#fff"]].map(function(o){return'<button type="button" class="chip" style="background:'+o[2]+'" aria-pressed="'+(f.k===o[0])+'" data-act="kind" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+"</div>";
   if(f.k==="VAC"){
@@ -395,7 +478,7 @@ function drawEditor(){
   else if(f.prot)h+='<div class="warn o">Cette case était une indispo protégée.</div>';
   h+='<label class="f">Note<input type="text" id="f-note" maxlength="500" value="'+esc(f.note)+'"></label>';
   h+='<div id="prev" style="display:flex;flex-direction:column;gap:8px">'+preview()+"</div>";
-  h+='<div class="row" style="margin-top:auto"><button type="button" class="btn pri" data-act="save" style="flex:1">Enregistrer</button><button type="button" class="btn" data-act="clear">Vider la case</button><button type="button" class="btn" data-act="close">Annuler</button></div></div></div>';
+  h+='<div class="row" style="margin-top:auto"><button type="button" class="btn pri" data-act="save" style="flex:1">Enregistrer</button>'+(S.cells[key]?'<button type="button" class="btn" data-act="clear">Vider la case</button>':"")+'<button type="button" class="btn" data-act="close">Annuler</button></div></div></div>';
   var layer=document.getElementById("layer"),pn=layer.querySelector(".panel"),top=pn?pn.scrollTop:0;
   layer.innerHTML=h;layer.querySelector(".panel").scrollTop=top;
 }
@@ -408,6 +491,122 @@ function readField(el){
   else return false;
   var hb=document.getElementById("f-hb");if(hb)hb.checked=f.hb;
   var pv=document.getElementById("prev");if(pv)pv.innerHTML=preview();return true;
+}
+
+/* ---------- PDF: one sheet per agent, and the team planning ---------- */
+var PDF_SRC="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",pdfLoading=null;
+function pdfLib(){
+  if(window.jspdf)return Promise.resolve(true);
+  return pdfLoading||(pdfLoading=new Promise(function(res){var s=document.createElement("script");s.src=PDF_SRC;
+    s.onload=function(){res(true)};s.onerror=function(){pdfLoading=null;s.remove();res(false)};document.head.appendChild(s)}));
+}
+function txt(t){return String(t).replace(/[  ]/g," ")}
+function dec2(h){return txt(h.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}))}
+function dfull(d){return d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4)}
+function rgb(hex){return[1,3,5].map(function(i){return parseInt(hex.slice(i,i+2),16)})}
+function box(doc,x,y,w,h,fill){if(fill){var c=rgb(fill);doc.setFillColor(c[0],c[1],c[2]);doc.rect(x,y,w,h,"FD")}else doc.rect(x,y,w,h)}
+function fileName(who){return"Planning_"+monthName(S.month).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase()+"_"+S.month.slice(0,4)+"_"+who.replace(/[^A-Za-z0-9À-ɏ-]+/g,"_")+".pdf"}
+function isRest(s){return s?(s.k==="OFF"||s.k==="FERME"):S.opened}
+function profile(s){
+  if(!s)return S.opened?"Repos":"";
+  if(s.k==="VAC")return(s.p?PNAME[s.p]+(s.p2?" / CDP":""):"")+(s.hb?(s.p?" ":"")+"(en plus)":"");
+  return{OFF:"Repos",CP:"CP",FOR:"Formation",FERME:"Fermé"}[s.k]||SHORT[s.virt]||"Absent";
+}
+function ficheRows(ag){
+  var rows=[],wh=0,wp=0,th=0,tp=0,rest=0,days=monthDays(S.month);
+  days.forEach(function(d,i){
+    var s=get(ag.id,d),v=s&&s.k==="VAC",h=s?s.h:0,p=v?s.pm/60:0;
+    wh+=h;wp+=p;th+=h;tp+=p;if(isRest(s))rest++;
+    rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):"",profile(s)],fill:isRest(s)?"#D9D9D9":s&&s.k==="CP"?"#FFF2CC":null});
+    if(dow(d)===6||i===days.length-1){rows.push({week:true,cells:["Total semaine","","","",wp?dec2(wp):"",dec2(wh),""]});wh=0;wp=0}
+  });
+  return{rows:rows,hours:th,pause:tp,rest:rest};
+}
+function drawFiche(doc,ag){
+  var f=ficheRows(ag),x=15,W=[25,13,22,22,20,24,54],H=5.7,y=16,total=180;
+  doc.setTextColor(0);doc.setDrawColor(130);doc.setLineWidth(.15);
+  doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text(txt("PLANNING INDIVIDUEL - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x,y);
+  y+=7;doc.setFontSize(12);doc.text(txt("Agent : "+ag.n),x,y);
+  y+=5.5;doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("GL CAP 3000",x,y);
+  y+=7;doc.setFont("helvetica","bold");doc.text("Total heures du mois : "+dec2(f.hours),x,y);doc.text("Jours de repos : "+f.rest,x+95,y);
+  y+=4;
+  function line(cells,fill,bold,spanLabel){
+    box(doc,x,y,total,H,fill);doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(9);
+    var cx=x;cells.forEach(function(t,i){
+      if(!(spanLabel&&i>0&&i<4)&&i)doc.line(cx,y,cx,y+H);
+      if(t)doc.text(txt(t),spanLabel&&i===0?cx+2:i===6?cx+2:cx+W[i]/2,y+H-1.7,{align:(spanLabel&&i===0)||i===6?"left":"center"});cx+=W[i]});
+    y+=H;
+  }
+  line(["Date","Jour","Début","Fin","Pause","Heures","Profil"],"#BFBFBF",true);
+  f.rows.forEach(function(r){line(r.cells,r.week?"#F2F2F2":r.fill,r.week,r.week)});
+  line(["TOTAL DU MOIS","","","",f.pause?dec2(f.pause):"",dec2(f.hours),""],"#BFBFBF",true,true);
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today()),x,290);
+}
+function cellPaint(s){
+  if(!s)return S.opened?["#D9D9D9","Repos",""]:[null,"",""];
+  if(s.k==="VAC"){var p=POSTS.filter(function(q){return q[0]===s.p})[0];
+    return[p?p[2]:"#DCE6F1",s.s+"-"+s.e,dec2(s.h).replace(/,00$/,"")+" h"+(s.p?" · "+PNAME[s.p]:"")+(s.p2?" / CDP":""),s.p==="SSIAP"]}
+  if(s.k==="CP")return["#FFF2CC","CP",s.h?dec2(s.h)+" h":""];
+  if(s.k==="FOR")return["#FFC000","Formation",dec2(s.h).replace(/,00$/,"")+" h"];
+  if(s.k==="OFF")return["#D9D9D9","Repos",""];
+  if(s.k==="FERME")return["#D9D9D9","Fermé",""];
+  return["#E4DCEF",profile(s),""];
+}
+function drawTeam(doc){
+  var ags=shownAgents(),mdays=monthDays(S.month),x0=7,wa=30,wd=31.5,wt=16;
+  weeks(S.month).forEach(function(w,n){
+    if(n)doc.addPage();
+    var days=[],i;for(i=0;i<7;i++)days.push(add(w,i));
+    var inM=days.filter(function(d){return d.slice(0,7)===S.month}),y=12,H=Math.min(9.6,(210-12-8-8-10)/Math.max(ags.length,1));
+    doc.setTextColor(0);doc.setDrawColor(130);doc.setLineWidth(.15);
+    doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(txt("PLANNING GL CAP 3000 - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x0,y);
+    doc.setFontSize(10);doc.text("Semaine du "+dm(inM[0])+" au "+dm(inM[inM.length-1]),290,y,{align:"right"});
+    y+=4;
+    var x=x0;function head(t,wid){box(doc,x,y,wid,7,"#BFBFBF");doc.setFontSize(8.5);doc.text(txt(t),x+wid/2,y+4.7,{align:"center"});x+=wid}
+    head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd)});head("Semaine",wt);head("Mois",wt);
+    y+=7;
+    ags.forEach(function(ag){
+      var x=x0;box(doc,x,y,wa,H);doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(txt(ag.n).slice(0,18),x+1.5,y+H/2+1.2);x+=wa;
+      days.forEach(function(d){
+        if(d.slice(0,7)!==S.month){box(doc,x,y,wd,H);x+=wd;return}
+        var c=cellPaint(get(ag.id,d));box(doc,x,y,wd,H,c[0]);
+        if(c[3])doc.setTextColor(255);else doc.setTextColor(0);
+        doc.setFont("helvetica","bold");doc.setFontSize(8.5);if(c[1])doc.text(txt(c[1]),x+wd/2,y+(c[2]?H/2-.4:H/2+1.2),{align:"center"});
+        doc.setFont("helvetica","normal");doc.setFontSize(7);if(c[2])doc.text(txt(c[2]),x+wd/2,y+H/2+3,{align:"center"});
+        x+=wd});
+      doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);
+      [agentSum(ag,inM).h,agentSum(ag,mdays).h].forEach(function(h){box(doc,x,y,wt,H);doc.text(dec2(h),x+wt/2,y+H/2+1.2,{align:"center"});x+=wt});
+      y+=H;
+    });
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today()),x0,205);doc.text("Page "+(n+1),290,205,{align:"right"});
+  });
+}
+/* what = "team" (general planning), "all" (every sheet) or an agent id */
+function makeDoc(what){
+  var J=window.jspdf.jsPDF,doc=new J({orientation:what==="team"?"landscape":"portrait",unit:"mm",format:"a4"}),who;
+  if(what==="team"){drawTeam(doc);who="GENERAL"}
+  else if(what==="all"){shownAgents().forEach(function(ag,i){if(i)doc.addPage();drawFiche(doc,ag)});who="EQUIPE"}
+  else{var ag=agent(what);drawFiche(doc,ag);who=ag.n}
+  return{doc:doc,name:fileName(who)};
+}
+function canShare(){try{return!!navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.pdf",{type:"application/pdf"})]})}catch(e){return false}}
+function openPdf(){
+  var al=monthAlerts().filter(function(a){return !S.ok[a.key]}),red=al.filter(function(a){return a.level==="r"}).length;
+  var wait=leaveRanges().filter(function(x){return x.st==="pending"}).length,share=canShare();
+  function line(label,what){return'<div class="row between lv"><span>'+label+'</span><span class="row"><button type="button" class="btn sm" data-act="pdf" data-w="'+esc(what)+'">Télécharger</button>'+(share?'<button type="button" class="btn sm" data-act="pdfshare" data-w="'+esc(what)+'">Partager</button>':"")+"</span></div>"}
+  var h='<div class="overlay" data-act="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="PDF"><div><h2>PDF</h2><div class="muted">'+cap(monthName(S.month))+" "+S.month.slice(0,4)+"</div></div>";
+  if(red||wait)h+='<div class="warn o">Avant d\'envoyer : '+[red?red+" alerte"+(red>1?"s":"")+" rouge"+(red>1?"s":"")+" non acceptée"+(red>1?"s":""):"",wait?wait+" demande"+(wait>1?"s":"")+" de congé en attente":""].filter(Boolean).join(" et ")+".</div>";
+  h+="<h3>Équipe</h3><div>"+line("Planning général (1 page par semaine)","team")+line("Toutes les fiches (1 page par agent)","all")+"</div>";
+  h+="<h3>Par agent</h3><div>"+shownAgents().map(function(ag){return line("<b>"+esc(ag.n)+"</b>",ag.id)}).join("")+"</div>";
+  h+='<button type="button" class="btn" data-act="close">Fermer</button></div></div>';
+  document.getElementById("layer").innerHTML=h;
+  pdfLib().then(function(ok){if(!ok)toast("Le PDF n'a pas pu se charger. Vérifie le réseau et réessaie.")});
+}
+function givePdf(what,share){
+  if(!window.jspdf){toast("Le PDF se charge, réessaie dans un instant.");pdfLib();return}
+  var r=makeDoc(what);
+  if(!share){r.doc.save(r.name);return}
+  navigator.share({files:[new File([r.doc.output("blob")],r.name,{type:"application/pdf"})]}).catch(function(e){if(!e||e.name!=="AbortError")r.doc.save(r.name)});
 }
 
 /* ---------- data ---------- */
@@ -424,12 +623,17 @@ function apply(data){
   S.agents=data.agents;S.cells={};data.shifts.forEach(function(s){s.h=+s.h;s.pm=+s.pm;S.cells[s.a+"|"+s.d]=s});
   S.need={};data.need.forEach(function(n){var o={};["ads","cam","cdp","ptx","ssiap","prevol"].forEach(function(k){o[k]=+n[k]||0});S.need[n.d]=o});
   S.ok={};(data.ok||[]).forEach(function(k){S.ok[k]=1});
+  S.opened=!!data.opened;S.swaps=data.swaps||[];S.absList=data.abs||[];S.abs={};
+  var rank={approved:3,pending:2,cancelled:1};
+  S.absList.forEach(function(x){var k=x.a+"|"+x.d,o=S.abs[k];
+    if(!o||rank[x.st]>rank[o.st])S.abs[k]=x;
+    else if(o.st==="approved"&&x.st==="approved"&&o.half&&x.half&&o.half!==x.half)S.abs[k]=Object.assign({},o,{half:""})});
 }
 var demoStore=null;
 function demoLoad(month){
   var first=month+"-01",days=monthDays(month),from=add(first,-14),to=add(days[days.length-1],7);
   apply({agents:DEMO.agents,shifts:Object.keys(demoStore.cells).map(function(k){return demoStore.cells[k]}).filter(function(s){return s.d>=from&&s.d<=to}),
-    need:DEMO.need.filter(function(n){return n.d.slice(0,7)===month}),ok:Object.keys(demoStore.ok)});
+    need:DEMO.need.filter(function(n){return n.d.slice(0,7)===month}),ok:Object.keys(demoStore.ok),abs:DEMO.abs||[],opened:!!demoStore.opened[month]});
 }
 function load(){
   if(DEMO){demoLoad(S.month);render();return Promise.resolve()}
@@ -439,7 +643,7 @@ function load(){
 }
 /* fields = null empties the cell */
 function saveCell(a,d,fields,withUndo){
-  var before=get(a,d),o=fields?build(a,d,fields):null;
+  var before=S.cells[a+"|"+d]||null,o=fields?build(a,d,fields):null;
   if(typeof o==="string"){toast(o);return Promise.resolve(false)}
   function done(shift){
     var k=a+"|"+d;if(shift){shift.h=+shift.h;shift.pm=+shift.pm;S.cells[k]=shift}else delete S.cells[k];
@@ -486,6 +690,11 @@ document.addEventListener("click",function(ev){
   else if(a==="view"){S.view=el.dataset.v;render()}
   else if(a==="tab"){S.tab=el.dataset.t;render()}
   else if(a==="month"){var d=D(S.month+"-01");d.setUTCMonth(d.getUTCMonth()+(+el.dataset.n));S.month=iso(d).slice(0,7);S.week=null;load()}
+  else if(a==="newmonth"){S.prepOpen=true;
+    if(DEMO){demoStore.opened[S.month]=1;load();return}
+    el.disabled=true;var nm=S.month;call("ct_plan_new",{p_month:nm}).then(function(j){if(j&&nm===S.month)apply(j);render()})}
+  else if(a==="pdfmenu")openPdf();
+  else if(a==="pdf"||a==="pdfshare")givePdf(el.dataset.w,a==="pdfshare");
   else if(a==="ok"||a==="unok")accept(el.dataset.k,a==="ok");
   else if(a==="post"){var f=S.draft;f.k="VAC";f.p=el.dataset.p;var pr=presets(f.p,f.d)[0];if(pr){f.s=pr[0];f.e=pr[1]}f.pm="";autoNight();drawEditor()}
   else if(a==="kind"){S.draft.k=el.dataset.k;drawEditor()}
@@ -501,12 +710,12 @@ document.addEventListener("click",function(ev){
 });
 document.addEventListener("input",function(ev){readField(ev.target)});
 document.addEventListener("change",function(ev){if(readField(ev.target)&&/^f-(s|e)$/.test(ev.target.id)){var f=S.draft;document.querySelectorAll('#layer [data-act="preset"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.s===f.s&&b.dataset.e===f.e))})}});
-document.addEventListener("toggle",function(ev){if(ev.target.id==="albox")S.alOpen=ev.target.open},true);
+document.addEventListener("toggle",function(ev){var i=ev.target.id;if(i==="albox")S.alOpen=ev.target.open;else if(i==="cgbox")S.cgOpen=ev.target.open;else if(i==="prepbox")S.prepOpen=ev.target.open},true);
 document.addEventListener("submit",function(ev){ev.preventDefault();var f=ev.target.dataset.form;if(f==="team")submitTeam();else if(f==="pin")submitPin()});
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&S.draft)closeEditor()});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeEditor()});
 
 if(NARROW.addEventListener)NARROW.addEventListener("change",function(){if(DEMO||S.token)render()});
-if(DEMO){demoStore={cells:{},ok:{}};DEMO.shifts.forEach(function(s){demoStore.cells[s.a+"|"+s.d]=s});load()}
+if(DEMO){demoStore={cells:{},ok:{},opened:{}};DEMO.shifts.forEach(function(s){demoStore.cells[s.a+"|"+s.d]=s});load()}
 else{S.team=store("ct_team");S.token=store("ct_tok",undefined,true)||store("ct_tok");if(S.token)load();else startLogin()}
 </script>
 </body>
