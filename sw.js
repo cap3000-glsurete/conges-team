@@ -19,7 +19,8 @@ self.addEventListener("notificationclick", function (e) {
   var url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
-      if (list[i].url.indexOf(self.registration.scope) === 0 && "focus" in list[i]) return list[i].focus();
+      // le dossier planning/ est une autre appli : un rappel CongésTeam ne doit pas l'ouvrir
+      if (list[i].url.indexOf(self.registration.scope) === 0 && list[i].url.indexOf("/planning/") < 0 && "focus" in list[i]) return list[i].focus();
     }
     return self.clients.openWindow(url);
   }));
