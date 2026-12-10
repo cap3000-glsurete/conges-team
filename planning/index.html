@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light;--ink:#15222b;--muted:#4f5d65;--line:#bdc7c4;--accent:#0b5d7a;--soft:#dce2e1;--bg:#d8dddc;--card:#e8ebea;--field:#f2f4f3;--ok:#1d7a4c;--ok-bg:#dff1e6;--warn:#734300;--warn-bg:#fbe9c6;--bad:#8f251c;--bad-bg:#f8dcd8}
+:root{color-scheme:light;--ink:#15222b;--muted:#4f5d65;--line:#d3dde2;--accent:#0b5d7a;--soft:#e8eef2;--bg:#edf2f6;--card:#fbfcfd;--field:#fff;--lift:0 1px 2px rgba(16,40,55,.08),0 3px 10px rgba(16,40,55,.06);--ok:#1d7a4c;--ok-bg:#dff1e6;--warn:#734300;--warn-bg:#fbe9c6;--bad:#8f251c;--bad-bg:#f8dcd8}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:14px/1.4 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -56,9 +56,9 @@ table{border-collapse:separate;border-spacing:0;width:100%}
 .cell .s{font-size:11.5px;white-space:nowrap}
 .cell.empty{border:1px dashed var(--line);color:#5d6a70;align-items:center}
 .cell.CDP,.cell.FOR{background:#FFC000}.cell.SSIAP{background:#0070C0;color:#fff}.cell.PTX{background:#FFFF00}
-.cell.ADS,.cell.CAM,.cell.PREVOL,.cell.NONE{background:#DCE6F1}
-.cell.split{background:linear-gradient(90deg,#DCE6F1 0 90%,#FFC000 90%)}
-.cell.CP{background:#FFF2CC}.cell.OFF,.cell.FERME{background:#C5CACC;color:#3f4a51}.cell.DISPO{background:#C6E0B4}
+.cell.ADS,.cell.CAM,.cell.PREVOL,.cell.NONE{background:#D3E4F7}
+.cell.split{background:linear-gradient(90deg,#D3E4F7 0 90%,#FFC000 90%)}
+.cell.CP{background:#FFF2CC}.cell.OFF,.cell.FERME{background:#E1E6E9;color:#3f4a51}.cell.DISPO{background:#C6E0B4}
 .cell.ABS{background:#E4DCEF}.cell.virt{border:2px dashed #6f7d85}.cell.canvas{color:#8a979d}.cell.req{box-shadow:inset 0 -3px 0 #a86400}
 .cell.al-r{border-color:#b1362d}.cell.al-o{border-color:#c07600}
 .cell .mark{position:absolute;right:3px;top:2px;min-width:14px;height:14px;border-radius:7px;background:#b1362d;color:#fff;font-size:10px;line-height:14px;text-align:center;font-weight:700}
@@ -104,6 +104,10 @@ label.c input{width:20px;height:20px;accent-color:var(--accent)}
 .fl{display:grid;grid-template-columns:1fr 84px;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.fl small{display:block;color:var(--muted);font-size:11.5px}.fl .jd{grid-column:1/-1}
 .prep h3{margin-top:10px}.prep p{margin:4px 0}
 a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-flex;align-items:center}
+.top{background:var(--accent);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:var(--lift)}
+.top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff}.top a.app{color:#fff}.top :focus-visible{outline-color:#fff}
+.scroll,details.box,.dlist,.dsum,.login,.btn:not(.pri){box-shadow:var(--lift)}.top .btn:not(.pri){box-shadow:none}
+.grid thead th{background:#eef5f9;color:var(--accent)}
 @media (max-width:700px){.page{padding:10px;gap:10px}h1{font-size:22px}h2{font-size:18px}.al .who{width:auto}.al .txt{flex-basis:100%;min-width:0}
 .grid{min-width:980px}.grid colgroup col:first-child{width:88px!important}.grid td{padding:2px}.cell{padding:0 4px}.cell .h{font-size:12.5px}.cell .s{font-size:11px}.btn.sm{min-height:40px}}
 </style>
@@ -362,7 +366,7 @@ function planView(){
   var marks={};
   open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
-  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#DCE6F1","ADS / caméra / prévol"],["#FFF2CC","CP"],["#C5CACC","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span></div>';
+  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span></div>';
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
@@ -422,7 +426,7 @@ function recapView(){
 }
 function header(){
   var y=S.month.slice(0,4),m=+S.month.slice(5);
-  return'<div class="row between"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<a class="btn sm app" href="../">Congés</a><button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
+  return'<div class="row between top"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<a class="btn sm app" href="../">Congés</a><button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
     (DEMO?'<div class="demo">Essai : tu peux tout modifier, rien n\'est enregistré. Recharge la page pour revenir au planning de départ.</div>':"")+
     '<div class="row"><button type="button" class="btn" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">Planning</button><button type="button" class="btn" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">Récap du mois</button><button type="button" class="btn" data-act="pdfmenu">Fiches PDF</button></div>';
 }
