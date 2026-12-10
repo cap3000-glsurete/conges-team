@@ -6,7 +6,7 @@
 <title>Planning GL CAP 3000</title>
 <meta name="claude:search" content="Grille de planning mensuel d'une équipe de sûreté : vacations par agent et par semaine, besoins couverts, alertes et récapitulatif des heures. On clique une case pour saisir une vacation.">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0b5d7a">
+<meta name="theme-color" content="#161616">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -110,6 +110,15 @@ a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-fl
 .grid thead th{background:#eef5f9;color:var(--accent)}
 @media (max-width:700px){.page{padding:10px;gap:10px}h1{font-size:22px}h2{font-size:18px}.al .who{width:auto}.al .txt{flex-basis:100%;min-width:0}
 .grid{min-width:980px}.grid colgroup col:first-child{width:88px!important}.grid td{padding:2px}.cell{padding:0 4px}.cell .h{font-size:12.5px}.cell .s{font-size:11px}.btn.sm{min-height:40px}}
+/* Habillage carbone (essai) : contours et en-tête seulement, la feuille et les cases restent claires.
+   Pour revenir au modèle d'avant : supprimer ce bloc et remettre theme-color à #0b5d7a. */
+:root{--carbon:linear-gradient(27deg,#151515 5px,transparent 5px) 0 5px,linear-gradient(207deg,#151515 5px,transparent 5px) 10px 0,linear-gradient(27deg,#262626 5px,transparent 5px) 0 10px,linear-gradient(207deg,#262626 5px,transparent 5px) 10px 5px,linear-gradient(90deg,#1d1d1d 10px,transparent 10px),linear-gradient(#202020 25%,#1b1b1b 25%,#1b1b1b 50%,transparent 50%,transparent 75%,#282828 75%,#282828)}
+html{background:var(--carbon);background-color:#141414;background-size:20px 20px}
+body{background:transparent;min-height:100vh}
+.page{margin:18px auto;width:calc(100% - 44px);background:var(--bg);border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 8px 30px rgba(0,0,0,.55)}
+.top{background:var(--carbon);background-color:#141414;background-size:20px 20px;border-bottom:3px solid #2b93bb}
+.toast{border:1px solid #fff4;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+@media (max-width:700px){.page{margin:6px auto;width:calc(100% - 12px);border-radius:10px}}
 </style>
 </head>
 <body>
