@@ -331,8 +331,8 @@ function sumDays(days){
     t.init.ADS+=r.n.ads-r.n.prevol;t.init.PREVOL+=r.n.prevol;t.init.CAM+=r.n.cam;t.init.CDP+=r.n.cdp;t.init.PTX+=r.n.ptx;t.init.SSIAP+=r.n.ssiap});
   return t;
 }
-function agentSum(ag,days){var o={h:0,paid:0,work:0,off:0,cp:0,extra:0,rpl:0,abs:0,absH:0,rtn:0,rtm:0};
-  days.forEach(function(d){var s=get(ag.id,d);if(!s)return;o.h+=s.h;o.paid+=paid(s,ag);if(isWork(s))o.work++;if(s.k==="OFF"||s.k==="FERME")o.off++;if(s.k==="CP")o.cp++;if(s.hb)o.extra+=s.h;if(s.rpl)o.rpl+=s.h;if(isAbs(s)){o.abs++;o.absH+=planned(s)}if(s.rt){o.rtn++;o.rtm+=s.rt}});return o}
+function agentSum(ag,days){var o={h:0,paid:0,work:0,off:0,cp:0,extra:0,abs:0,absH:0,rtn:0,rtm:0};
+  days.forEach(function(d){var s=get(ag.id,d);if(!s)return;o.h+=s.h;o.paid+=paid(s,ag);if(isWork(s))o.work++;if(s.k==="OFF"||s.k==="FERME")o.off++;if(s.k==="CP")o.cp++;if(s.hb)o.extra+=s.h;if(isAbs(s)){o.abs++;o.absH+=planned(s)}if(s.rt){o.rtn++;o.rtm+=s.rt}});return o}
 
 /* ---------- rendering ---------- */
 function shownAgents(){var days=monthDays(S.month);return S.agents.filter(function(a){return a.active!==false||days.some(function(d){return get(a.id,d)})})}
@@ -431,7 +431,7 @@ function planView(){
   html+='<div class="scroll"><table class="grid"><colgroup><col style="width:122px"><col span="7"><col style="width:86px"><col style="width:92px"></colgroup><thead><tr><th scope="col">Agent</th>'+days.map(function(d){return'<th scope="col">'+DOW[dow(d)].slice(0,3).replace(/^./,function(c){return c.toUpperCase()})+" "+dm(d)+"</th>"}).join("")+'<th scope="col" class="tot">Semaine</th><th scope="col" class="tot">Mois</th></tr></thead><tbody>';
   shownAgents().forEach(function(ag){
     var w=agentSum(ag,inM),m=agentSum(ag,mdays);
-    function tot(o){return hh(o.h)+(o.paid?"<small>"+hh(o.h+o.paid)+" avec pause</small>":"")+(o.extra?"<small>dont "+hh(o.extra)+" en plus</small>":"")+(o.rpl?"<small>"+hh(o.rpl)+" rempl.</small>":"")+(o.abs?'<small class="neg">abs. '+(o.absH?"−"+hh(o.absH):o.abs)+"</small>":"")+(o.rtn?'<small class="neg">retard −'+o.rtm+" min</small>":"")}
+    function tot(o){return hh(o.h)+(o.paid?"<small>"+hh(o.h+o.paid)+" avec pause</small>":"")+(o.extra?"<small>dont "+hh(o.extra)+" en plus</small>":"")+(o.abs?'<small class="neg">abs. '+(o.absH?"−"+hh(o.absH):o.abs)+"</small>":"")+(o.rtn?'<small class="neg">retard −'+o.rtm+" min</small>":"")}
     html+='<tr><th scope="row">'+esc(ag.n)+"</th>"+days.map(function(d){return"<td>"+cellHtml(ag,d,marks)+"</td>"}).join("")+'<td class="tot">'+tot(w)+'</td><td class="tot">'+tot(m)+"</td></tr>";
   });
   var calc=days.map(function(d){return d.slice(0,7)===S.month?dayCalc(d):null}),wsum=sumDays(inM),msum=sumDays(mdays);
@@ -473,10 +473,10 @@ function recapView(){
       html+="<tr><td>"+dm(ds[0])+" – "+dm(ds[ds.length-1])+"</td><td>"+num(s.need)+"</td><td>"+num(s.posted)+"</td>"+ecell(s.posted-s.need)+KEYS.map(function(k){return ecell(s.ec[k])}).join("")+"</tr>"});
     html+="</tbody></table></div>";
   }else html+='<p class="demo">Le besoin de ce mois n\'est pas encore saisi.</p>';
-  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)});return"<th>"+(+ds[0].slice(8))+" – "+dm(ds[ds.length-1])+"</th>"}).join("")+"<th>Mois</th><th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th><th>Remplacement</th></tr></thead><tbody>";
+  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)});return"<th>"+(+ds[0].slice(8))+" – "+dm(ds[ds.length-1])+"</th>"}).join("")+"<th>Mois</th><th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
   shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);
-    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,mdays.filter(function(d){return d>=w&&d<=add(w,6)}));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td><td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td><td>"+(m.rpl?hh(m.rpl):"")+"</td></tr>"});
-  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(mdays.filter(function(d){return d>=w&&d<=add(w,6)})))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
+    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,mdays.filter(function(d){return d>=w&&d<=add(w,6)}));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td><td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
+  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(mdays.filter(function(d){return d>=w&&d<=add(w,6)})))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
   html+=team("Équipe, posé pour le besoin","sum",function(ds){return ds.reduce(function(t,d){return t+dayCalc(d).posted},0)})+
     team("CP (hors besoin)","",function(ds){return ds.reduce(function(t,d){return t+shownAgents().reduce(function(u,ag){var s=get(ag.id,d);return u+(s&&s.k==="CP"?s.h:0)},0)},0)})+
     '</tbody></table></div><p class="muted small">La ligne équipe ne compte ni les CP ni les vacations « en plus » ; elle comprend la pause payée. C\'est le chiffre à comparer au besoin.</p>';
@@ -545,7 +545,7 @@ function drawEditor(){
   if(f.k==="VAC"){
     h+='<div><b>Horaires habituels</b><div class="chips">'+presets(f.p,f.d).map(function(x){return'<button type="button" class="chip" aria-pressed="'+(f.s===x[0]&&f.e===x[1])+'" data-act="preset" data-s="'+x[0]+'" data-e="'+x[1]+'">'+x[0]+" – "+x[1]+(x[2]?' <span class="muted small">'+x[2]+"</span>":"")+"</button>"}).join("")+"</div></div>";
     h+='<div class="row"><label class="f">Début<input type="time" id="f-s" value="'+esc(f.s)+'"></label><label class="f">Fin<input type="time" id="f-e" value="'+esc(f.e)+'"></label><label class="f">Pause<select id="f-pm">'+[["","Automatique"],["0","Aucune"],["30","30 min"],["60","1 h"]].map(function(o){return'<option value="'+o[0]+'"'+(f.pm===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")+"</select></label></div>";
-    h+='<label class="c"><input type="checkbox" id="f-rpl"'+(f.rpl?" checked":"")+"> Remplacement : heures en plus de son planning</label>";
+    h+='<label class="c"><input type="checkbox" id="f-rpl"'+(f.rpl?" checked":"")+"> Remplacement d\'un collègue</label>";
     h+='<label class="c"><input type="checkbox" id="f-hb"'+(f.hb?" checked":"")+"> En plus (hors besoin) : nuit, travaux…</label>";
     h+='<label class="f">Retard : heure d\'arrivée<input type="time" id="f-arr" value="'+esc(f.arr)+'"></label>';
   }
@@ -844,7 +844,6 @@ function drawFiche(doc,ag){
   var m=f.sum,rec=[];
   if(m.abs)rec.push("Absences : "+m.abs+" jour"+(m.abs>1?"s":"")+(m.absH?" ("+dec2(m.absH)+" h retirées)":""));
   if(m.rtn)rec.push("Retards : "+m.rtn+" ("+m.rtm+" min retirées)");
-  if(m.rpl)rec.push("Remplacement : "+dec2(m.rpl)+" h en plus du planning");
   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(0);
   if(rec.length){y+=5;doc.text(txt(rec.join("   ·   ")),x,y)}
   if(f.obs.length){doc.setFont("helvetica","normal");doc.setFontSize(8);var lines=doc.splitTextToSize(txt("Observations : "+f.obs.join("  |  ")),total),max=Math.max(1,Math.floor((285-y-4)/3.6));
