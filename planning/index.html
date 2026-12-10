@@ -145,12 +145,17 @@ function dshort(s){return DOW[dow(s)].slice(0,3)+". "+(+s.slice(8,10))}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function monthDays(m){var out=[],d=m+"-01";while(d.slice(0,7)===m){out.push(d);d=add(d,1)}return out}
 function weeks(m){var days=monthDays(m),w=monday(days[0]),out=[];while(w<=days[days.length-1]){out.push(w);w=add(w,7)}return out}
-function holiday(d){var x=d.slice(5);return x==="12-25"||x==="01-01"}
+var FER={};
+function easter(y){var a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return y+"-"+("0"+Math.floor(n/31)).slice(-2)+"-"+("0"+(n%31+1)).slice(-2)}
+function holiday(d){var y=d.slice(0,4),f=FER[y];
+  if(!f){var e=easter(+y);f=FER[y]={};["01-01","05-01","05-08","07-14","08-15","11-01","11-11","12-25"].forEach(function(x){f[y+"-"+x]=1});[1,39,50].forEach(function(n){f[add(e,n)]=1})}
+  return!!f[d]}
+function noCp(d){return dow(d)===6||holiday(d)}
 
 /* ---------- model ---------- */
 function virt(k){var x=S.abs[k];if(!x||x.st!=="approved"||x.half)return null;
   var o={a:x.a,d:x.d,k:"ABS",s:null,e:null,pm:0,h:0,p:null,p2:null,hb:false,dispo:false,prot:false,note:x.note||"",virt:x.t};
-  if(x.t==="CP"){if(dow(x.d)===6||holiday(x.d))o.k="OFF";else{o.k="CP";o.h=5.83}}
+  if(x.t==="CP"){if(noCp(x.d))o.k="OFF";else{o.k="CP";o.h=5.83}}
   return o}
 function get(a,d){var k=a+"|"+d;return S.cells[k]||virt(k)}
 function allCells(){var o={};Object.keys(S.abs).forEach(function(k){var v=virt(k);if(v)o[k]=v});return Object.assign(o,S.cells)}
@@ -174,7 +179,7 @@ function build(a,d,f){
     if(o.pm>=dur)return"La pause est plus longue que la vacation.";
     o.h=Math.round((dur-o.pm)/60*100)/100;o.hb=!!f.hb;
     if((o.p==="ADS"||o.p==="CAM")&&o.e==="20:30")o.p2="CDP";
-  }else if(f.k==="CP")o.h=(dow(d)===6||holiday(d))?0:5.83;
+  }else if(f.k==="CP"){if(noCp(d))o.k="OFF";else o.h=5.83}
   else if(f.k==="FOR")o.h=7;
   return o;
 }
@@ -214,7 +219,6 @@ function computeAlerts(cells){
         if(c<5.999)push("court","r",ag.id,[d],num(c),"Vacation de "+hh(c)+" : minimum 6 h.");
         if(!s.p&&!s.hb)push("poste","o",ag.id,[d],"-","Vacation sans poste : elle n'est pas comptée dans le besoin.");
       }else last=s.k==="FOR"?null:last;
-      if(s.k==="CP"&&(dow(d)===6||holiday(d)))push("cpdim","o",ag.id,[d],s.k,"CP posé un "+(dow(d)===6?"dimanche":"jour férié")+" (compté 0 h).");
       if(s.prot&&(s.k==="VAC"||s.k==="FOR"||s.k==="CP"))push("prot","o",ag.id,[d],s.k+(s.s||""),(s.k==="CP"?"CP":"Vacation")+" sur une indispo protégée : à changer seulement avec son accord.");
     });
     closeRun();
@@ -226,7 +230,7 @@ function computeAlerts(cells){
       shift=s.k==="VAC"?"Vacation "+s.s+"–"+s.e:"Formation";
     if(x.st==="approved"){
       if(isWork(s)){if(!x.half||s.k==="FOR"||(x.half==="AM"?toMin(s.s)<780:span(s)[1]>780))push("conge",x.t==="CP"?"r":"o",x.a,[x.d],val,shift+" alors que CongésTeam a validé : "+what+"."+note)}
-      else if(!x.half&&x.t==="CP"&&s.k==="OFF"&&dow(x.d)!==6&&!holiday(x.d))push("conge","o",x.a,[x.d],val,"CP validé dans CongésTeam mais la case est en OFF."+note);
+      else if(!x.half&&x.t==="CP"&&s.k==="OFF"&&!noCp(x.d))push("conge","o",x.a,[x.d],val,"CP validé dans CongésTeam mais la case est en OFF."+note);
       else if(!x.half&&x.t!=="CP"&&s.k==="CP")push("conge","o",x.a,[x.d],val,"CP au planning alors que CongésTeam a validé : "+what+"."+note);
     }else if(x.st==="pending"){
       if(isWork(s))push("attente","o",x.a,[x.d],val,shift+" : demande en attente dans CongésTeam ("+what+"). Réponds-y d'abord."+note);
@@ -407,10 +411,12 @@ function recapView(){
     html+="</tbody></table></div>";
   }else html+='<p class="demo">Le besoin de ce mois n\'est pas encore saisi.</p>';
   html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)});return"<th>"+(+ds[0].slice(8))+" – "+dm(ds[ds.length-1])+"</th>"}).join("")+"<th>Mois</th><th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th></tr></thead><tbody>";
-  var tot=0;
-  shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);tot+=m.h;
+  shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);
     html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,mdays.filter(function(d){return d>=w&&d<=add(w,6)}));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td><td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td></tr>"});
-  html+='<tr class="sum"><td>Total (CP compris)</td>'+ws.map(function(){return"<td></td>"}).join("")+"<td>"+num(tot)+"</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>";
+  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(mdays.filter(function(d){return d>=w&&d<=add(w,6)})))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td><td></td><td></td><td></td><td></td></tr>"}
+  html+=team("Équipe, posé pour le besoin","sum",function(ds){return ds.reduce(function(t,d){return t+dayCalc(d).posted},0)})+
+    team("CP (hors besoin)","",function(ds){return ds.reduce(function(t,d){return t+shownAgents().reduce(function(u,ag){var s=get(ag.id,d);return u+(s&&s.k==="CP"?s.h:0)},0)},0)})+
+    '</tbody></table></div><p class="muted small">La ligne équipe ne compte ni les CP ni les vacations « en plus » ; elle comprend la pause payée. C\'est le chiffre à comparer au besoin.</p>';
   return html;
 }
 function header(){
@@ -459,6 +465,7 @@ function preview(){
   if(o)cells[k]=o;else{delete cells[k];if(virt(k))cells[k]=virt(k)}
   if(o&&o.k==="VAC")html+='<div class="res"><strong>'+hh(o.h)+"</strong>"+(o.pm?"Pause de "+(o.pm===60?"1 h":o.pm+" min")+" retirée":"Pas de pause retirée")+(paid(o,ag)?" · pause payée : "+hh(counted(o,ag))+" pour les limites":"")+(o.p2?" · dont 1,5 h de fermeture CDP":"")+"</div>";
   else if(o&&o.h)html+='<div class="res"><strong>'+hh(o.h)+"</strong></div>";
+  if(f.k==="CP"&&noCp(f.d))html+='<div class="warn o">Dimanche ou jour férié : pas de CP, la case sera en repos.</div>';
   var al=computeAlerts(cells).filter(function(x){return x.dates.indexOf(f.d)>=0&&(x.a===f.a||x.type==="camrot")});
   return html+al.map(function(x){return'<div class="warn '+x.level+'">'+esc(x.text)+"</div>"}).join("");
 }
@@ -552,38 +559,44 @@ function cellPaint(s){
   if(s.k==="FERME")return["#D9D9D9","Fermé",""];
   return["#E4DCEF",profile(s),""];
 }
+function teamPages(){return Math.ceil(weeks(S.month).length/3)}
 function drawTeam(doc){
-  var ags=shownAgents(),mdays=monthDays(S.month),x0=7,wa=30,wd=31.5,wt=16;
-  weeks(S.month).forEach(function(w,n){
-    if(n)doc.addPage();
+  var ags=shownAgents(),ws=weeks(S.month),x0=7,wa=34,wd=50,wt=22,HH=6,GAP=3,H=Math.min(5.2,(278/3-HH-GAP)/Math.max(ags.length,1));
+  function title(n){
+    doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(txt("PLANNING GL CAP 3000 - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x0,9);
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today())+" · page "+n+" / "+teamPages(),x0+406,9,{align:"right"});
+  }
+  var y=0;
+  ws.forEach(function(w,n){
+    if(n%3===0){if(n)doc.addPage();title(n/3+1);y=12}
     var days=[],i;for(i=0;i<7;i++)days.push(add(w,i));
-    var inM=days.filter(function(d){return d.slice(0,7)===S.month}),y=12,H=Math.min(9.6,(210-12-8-8-10)/Math.max(ags.length,1));
-    doc.setTextColor(0);doc.setDrawColor(130);doc.setLineWidth(.15);
-    doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(txt("PLANNING GL CAP 3000 - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x0,y);
-    doc.setFontSize(10);doc.text("Semaine du "+dm(inM[0])+" au "+dm(inM[inM.length-1]),290,y,{align:"right"});
-    y+=4;
-    var x=x0;function head(t,wid){box(doc,x,y,wid,7,"#BFBFBF");doc.setFontSize(8.5);doc.text(txt(t),x+wid/2,y+4.7,{align:"center"});x+=wid}
-    head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd)});head("Semaine",wt);head("Mois",wt);
-    y+=7;
+    var inM=days.filter(function(d){return d.slice(0,7)===S.month});
+    doc.setDrawColor(130);doc.setLineWidth(.15);doc.setTextColor(0);doc.setFont("helvetica","bold");
+    var x=x0;function head(t,wid){box(doc,x,y,wid,HH,"#BFBFBF");doc.setFontSize(8.5);doc.text(txt(t),x+wid/2,y+4.2,{align:"center"});x+=wid}
+    head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd)});head("Semaine",wt);
+    y+=HH;
     ags.forEach(function(ag){
-      var x=x0;box(doc,x,y,wa,H);doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(txt(ag.n).slice(0,18),x+1.5,y+H/2+1.2);x+=wa;
+      var x=x0,base=y+H/2+1.1;box(doc,x,y,wa,H);doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(txt(ag.n).slice(0,20),x+1.5,base);x+=wa;
       days.forEach(function(d){
         if(d.slice(0,7)!==S.month){box(doc,x,y,wd,H);x+=wd;return}
         var c=cellPaint(get(ag.id,d));box(doc,x,y,wd,H,c[0]);
         if(c[3])doc.setTextColor(255);else doc.setTextColor(0);
-        doc.setFont("helvetica","bold");doc.setFontSize(8.5);if(c[1])doc.text(txt(c[1]),x+wd/2,y+(c[2]?H/2-.4:H/2+1.2),{align:"center"});
-        doc.setFont("helvetica","normal");doc.setFontSize(7);if(c[2])doc.text(txt(c[2]),x+wd/2,y+H/2+3,{align:"center"});
+        var main=txt(c[1]),sub=txt(c[2]),wm,ws2=0;
+        doc.setFont("helvetica","bold");doc.setFontSize(8.5);wm=doc.getTextWidth(main);
+        if(sub){doc.setFont("helvetica","normal");doc.setFontSize(7.5);ws2=doc.getTextWidth(sub)+2.5}
+        var cx=x+(wd-wm-ws2)/2;
+        doc.setFont("helvetica","bold");doc.setFontSize(8.5);if(main)doc.text(main,cx,base);
+        if(sub){doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(sub,cx+wm+2.5,base)}
         x+=wd});
-      doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);
-      [agentSum(ag,inM).h,agentSum(ag,mdays).h].forEach(function(h){box(doc,x,y,wt,H);doc.text(dec2(h),x+wt/2,y+H/2+1.2,{align:"center"});x+=wt});
+      doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);box(doc,x,y,wt,H);doc.text(dec2(agentSum(ag,inM).h),x+wt/2,base,{align:"center"});
       y+=H;
     });
-    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today()),x0,205);doc.text("Page "+(n+1),290,205,{align:"right"});
+    y+=GAP;
   });
 }
 /* what = "team" (general planning), "all" (every sheet) or an agent id */
 function makeDoc(what){
-  var J=window.jspdf.jsPDF,doc=new J({orientation:what==="team"?"landscape":"portrait",unit:"mm",format:"a4"}),who;
+  var J=window.jspdf.jsPDF,doc=new J({orientation:what==="team"?"landscape":"portrait",unit:"mm",format:what==="team"?"a3":"a4"}),who;
   if(what==="team"){drawTeam(doc);who="GENERAL"}
   else if(what==="all"){shownAgents().forEach(function(ag,i){if(i)doc.addPage();drawFiche(doc,ag)});who="EQUIPE"}
   else{var ag=agent(what);drawFiche(doc,ag);who=ag.n}
@@ -596,7 +609,7 @@ function openPdf(){
   function line(label,what){return'<div class="row between lv"><span>'+label+'</span><span class="row"><button type="button" class="btn sm" data-act="pdf" data-w="'+esc(what)+'">Télécharger</button>'+(share?'<button type="button" class="btn sm" data-act="pdfshare" data-w="'+esc(what)+'">Partager</button>':"")+"</span></div>"}
   var h='<div class="overlay" data-act="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="PDF"><div><h2>PDF</h2><div class="muted">'+cap(monthName(S.month))+" "+S.month.slice(0,4)+"</div></div>";
   if(red||wait)h+='<div class="warn o">Avant d\'envoyer : '+[red?red+" alerte"+(red>1?"s":"")+" rouge"+(red>1?"s":"")+" non acceptée"+(red>1?"s":""):"",wait?wait+" demande"+(wait>1?"s":"")+" de congé en attente":""].filter(Boolean).join(" et ")+".</div>";
-  h+="<h3>Équipe</h3><div>"+line("Planning général (1 page par semaine)","team")+line("Toutes les fiches (1 page par agent)","all")+"</div>";
+  h+="<h3>Équipe</h3><div>"+line("Planning général (A3, "+teamPages()+" pages)","team")+line("Toutes les fiches (1 page par agent)","all")+"</div>";
   h+="<h3>Par agent</h3><div>"+shownAgents().map(function(ag){return line("<b>"+esc(ag.n)+"</b>",ag.id)}).join("")+"</div>";
   h+='<button type="button" class="btn" data-act="close">Fermer</button></div></div>';
   document.getElementById("layer").innerHTML=h;
