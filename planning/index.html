@@ -120,7 +120,7 @@ body{background:transparent;min-height:100vh}
 .toast{border:1px solid #fff4;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 @media (max-width:700px){.page{margin:6px auto;width:calc(100% - 12px);border-radius:10px}}
 /* Mots en filigrane (essai) : sur le carbone seulement, jamais derrière les cases. */
-@media (min-width:1000px){.top{background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='60'%3E%3Cg fill='%23fff' fill-opacity='.16' font-family='Arial Narrow,Arial,sans-serif' font-weight='700' font-size='15' letter-spacing='3'%3E%3Ctext transform='translate(24 42) rotate(-9)'%3EBYBLOS TEAM%3C/text%3E%3Ctext transform='translate(240 52) rotate(-9)'%3ETEAM CAP 3000%3C/text%3E%3C/g%3E%3C/svg%3E") center no-repeat,var(--carbon);background-color:#141414;background-size:440px 60px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px}}
+@media (min-width:1250px){.top{background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='60'%3E%3Cg fill='%23fff' fill-opacity='.16' font-family='Arial Narrow,Arial,sans-serif' font-weight='700' font-size='15' letter-spacing='3'%3E%3Ctext transform='translate(24 42) rotate(-9)'%3EBYBLOS TEAM%3C/text%3E%3Ctext transform='translate(240 52) rotate(-9)'%3ETEAM CAP 3000%3C/text%3E%3C/g%3E%3C/svg%3E") left 335px center no-repeat,var(--carbon);background-color:#141414;background-size:440px 60px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px}}
 .mots{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;display:none}
 .mots span{position:absolute;white-space:nowrap;font:700 23px/1 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.18em;color:rgba(255,255,255,.22);transform:translate(-50%,-50%) rotate(var(--r,-76deg))}
 .mots .g{left:max(32px,calc((100% - 1500px)/4))}
@@ -141,6 +141,14 @@ body{background:transparent;min-height:100vh}
 .page .j-week{background:#fff;border:1px solid #c9dbe6;border-bottom:4px solid #2bb3a6;color:#15222b;border-radius:12px}
 .page .j-week[aria-pressed="true"]{background:#0b7fa8;border-color:#0b7fa8 #0b7fa8 #075a78;color:#fff}
 @media (max-width:700px){.page .tabrow{flex-wrap:nowrap;gap:6px}.page .tabb{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;font-size:13px;line-height:1.2}.tabb .ic{margin:0;width:20px;height:20px}}
+/* Relief de l'en-tête (10/12) : mêmes « touches » que les semaines, titre en relief.
+   Modèle d'avant : bak/index.avant_relief.html, ou commit a6431f8. */
+.page .top .btn{min-height:42px;background:linear-gradient(#fff,#dfebf1);color:#15222b;border:1px solid #c9dbe6;border-bottom:5px solid #2bb3a6;border-radius:12px;box-shadow:0 5px 10px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.page .top .btn:hover{background:#fff}
+.page .top .btn:active{transform:translateY(3px);border-bottom-width:2px;margin-bottom:3px;box-shadow:0 2px 4px rgba(0,0,0,.6)}
+.top [data-act="month"]{min-width:44px;font-size:20px;line-height:1}
+.top h1{letter-spacing:.01em;text-shadow:0 1px 0 #35c6b8,0 2px 0 #2bb3a6,0 3px 0 #1f8f85,0 4px 0 #14655f,0 7px 10px rgba(0,0,0,.85)}
+.top h2{text-shadow:0 2px 4px rgba(0,0,0,.8)}
 </style>
 </head>
 <body>
