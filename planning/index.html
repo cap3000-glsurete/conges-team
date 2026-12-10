@@ -119,9 +119,19 @@ body{background:transparent;min-height:100vh}
 .top{background:var(--carbon);background-color:#141414;background-size:20px 20px;border-bottom:3px solid #2b93bb}
 .toast{border:1px solid #fff4;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 @media (max-width:700px){.page{margin:6px auto;width:calc(100% - 12px);border-radius:10px}}
+/* Mots en filigrane (essai) : sur le carbone seulement, jamais derrière les cases. */
+@media (min-width:1000px){.top{background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='60'%3E%3Cg fill='%23fff' fill-opacity='.16' font-family='Arial Narrow,Arial,sans-serif' font-weight='700' font-size='15' letter-spacing='3'%3E%3Ctext transform='translate(24 42) rotate(-9)'%3EBYBLOS TEAM%3C/text%3E%3Ctext transform='translate(240 52) rotate(-9)'%3ETEAM CAP 3000%3C/text%3E%3C/g%3E%3C/svg%3E") center no-repeat,var(--carbon);background-color:#141414;background-size:440px 60px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px}}
+.mots{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;display:none}
+.mots span{position:absolute;white-space:nowrap;font:700 23px/1 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.18em;color:rgba(255,255,255,.22);transform:translate(-50%,-50%) rotate(var(--r,-76deg))}
+.mots .g{left:max(32px,calc((100% - 1500px)/4))}
+.mots .d{left:calc(100% - max(32px,calc((100% - 1500px)/4)))}
+@media (min-width:1100px){.page{width:calc(100% - 128px)}.mots{display:block}}
+@media (min-width:1760px){.mots span{--r:-48deg}}
+@media print{.mots{display:none}}
 </style>
 </head>
 <body>
+<div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
