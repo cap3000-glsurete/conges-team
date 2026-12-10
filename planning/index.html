@@ -128,6 +128,19 @@ body{background:transparent;min-height:100vh}
 @media (min-width:1100px){.page{width:calc(100% - 128px)}.mots{display:block}}
 @media (min-width:1760px){.mots span{--r:-48deg}}
 @media print{.mots{display:none}}
+/* Boutons « version 2 » : une couleur et une icône par bouton (choisie le 10/12).
+   Modèle d'avant : bak/index.avant_boutons_v2.html, ou commit 083579d. */
+.ic{width:18px;height:18px;vertical-align:-3px;margin-right:7px;flex:none}
+.page .tabb,.page .j-fill{min-height:44px;padding:0 18px}
+.page .j-plan{background:#d9ecfb;border:2px solid #2b87c9;color:#0f5c93}
+.page .j-recap{background:#ebe3fb;border:2px solid #8b6bd6;color:#5636a8}
+.page .j-pdf{background:#d8f2e6;border:2px solid #2fa97a;color:#12704d}
+.page .j-plan[aria-pressed="true"]{background:#2077b8;border-color:#2077b8;color:#fff}
+.page .j-recap[aria-pressed="true"]{background:#7452c8;border-color:#7452c8;color:#fff}
+.page .j-fill{background:linear-gradient(135deg,#0a769c,#12998e);border:0;color:#fff}
+.page .j-week{background:#fff;border:1px solid #c9dbe6;border-bottom:4px solid #2bb3a6;color:#15222b;border-radius:12px}
+.page .j-week[aria-pressed="true"]{background:#0b7fa8;border-color:#0b7fa8 #0b7fa8 #075a78;color:#fff}
+@media (max-width:700px){.page .tabrow{flex-wrap:nowrap;gap:6px}.page .tabb{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;font-size:13px;line-height:1.2}.tabb .ic{margin:0;width:20px;height:20px}}
 </style>
 </head>
 <body>
@@ -375,9 +388,9 @@ function planView(){
   function inWeek(a,w){var end=add(w,6);return a.dates.some(function(d){return d>=w&&d<=end&&d.slice(0,7)===S.month})}
   var days=[];for(var i=0;i<7;i++)days.push(add(S.week,i));
   var inM=days.filter(function(d){return d.slice(0,7)===S.month}),mdays=monthDays(S.month);
-  var html=monthBox()+leaveBox()+(S.opened||mdays.some(function(d){return S.need[d]})?'<div><button type="button" class="btn pri" data-act="fillmenu">Remplir le mois</button></div>':"")+'<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
+  var html=monthBox()+leaveBox()+(S.opened||mdays.some(function(d){return S.need[d]})?'<div><button type="button" class="btn pri j-fill" data-act="fillmenu">'+icon("fill")+'Remplir le mois</button></div>':"")+'<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
     var n=open.filter(function(x){return inWeek(x,w)}),r=n.filter(function(x){return x.level==="r"}).length;
-    return'<button type="button" class="btn sm" aria-pressed="'+(w===S.week)+'" data-act="week" data-w="'+w+'">'+(+a.slice(8))+" – "+dm(b)+(n.length?'<span class="badge'+(r?"":" o")+'">'+n.length+"</span>":"")+"</button>"}).join("")+"</div>";
+    return'<button type="button" class="btn sm j-week" aria-pressed="'+(w===S.week)+'" data-act="week" data-w="'+w+'">'+(+a.slice(8))+" – "+dm(b)+(n.length?'<span class="badge'+(r?"":" o")+'">'+n.length+"</span>":"")+"</button>"}).join("")+"</div>";
   var wk=al.filter(function(x){return inWeek(x,S.week)}),wo=wk.filter(function(x){return !S.ok[x.key]}),wd=wk.filter(function(x){return S.ok[x.key]});
   html+='<details class="box" id="albox"'+(S.alOpen?" open":"")+'><summary>Alertes de la semaine : '+wo.length+' <span class="muted small">elles préviennent, tu tranches</span></summary>'+
     (wo.length?wo.map(function(x){return alertRow(x,false)}).join(""):'<p class="muted">Rien à signaler.</p>')+
@@ -443,11 +456,13 @@ function recapView(){
     '</tbody></table></div><p class="muted small">La ligne équipe ne compte ni les CP ni les vacations « en plus » ; elle comprend la pause payée. C\'est le chiffre à comparer au besoin.</p>';
   return html;
 }
+var ICONS={plan:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',recap:'<path d="M5 20V11M12 20V4M19 20v-6"/>',pdf:'<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/>',fill:'<path d="M4 20 15 9M14 4l1 2.500L17.500 7.500 15 8.500 14 11l-1-2.500L10.500 7.500 13 6.500zM19 12l.700 1.800 1.800.700-1.800.700-.700 1.800-.700-1.800-1.800-.700 1.800-.700z"/>'};
+function icon(k){return'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round">'+ICONS[k]+"</svg>"}
 function header(){
   var y=S.month.slice(0,4),m=+S.month.slice(5);
   return'<div class="row between top"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<a class="btn sm app" href="../">Congés</a><button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
     (DEMO?'<div class="demo">Essai : tu peux tout modifier, rien n\'est enregistré. Recharge la page pour revenir au planning de départ.</div>':"")+
-    '<div class="row"><button type="button" class="btn" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">Planning</button><button type="button" class="btn" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">Récap du mois</button><button type="button" class="btn" data-act="pdfmenu">Fiches PDF</button></div>';
+    '<div class="row tabrow"><button type="button" class="btn tabb j-plan" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">'+icon("plan")+'Planning</button><button type="button" class="btn tabb j-recap" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">'+icon("recap")+'Récap du mois</button><button type="button" class="btn tabb j-pdf" data-act="pdfmenu">'+icon("pdf")+'Fiches PDF</button></div>';
 }
 function loginView(){
   var L=S.login,h='<div class="login"><h2>Planning GL CAP 3000</h2><p class="muted">Réservé au responsable. Mêmes codes que CongésTeam.</p>';
