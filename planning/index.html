@@ -98,6 +98,7 @@ label.c input{width:20px;height:20px;accent-color:var(--accent)}
 .dline .n{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .dline .n small{display:block;font-weight:500;color:var(--muted);font-size:11px}
 .dsum{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-flex;align-items:center}
 @media (max-width:700px){.page{padding:10px;gap:10px}h1{font-size:22px}h2{font-size:18px}.al .who{width:auto}.al .txt{flex-basis:100%;min-width:0}
 .grid{min-width:980px}.grid colgroup col:first-child{width:88px!important}.grid td{padding:2px}.cell{padding:0 4px}.cell .h{font-size:12.5px}.cell .s{font-size:11px}.btn.sm{min-height:40px}}
 </style>
@@ -334,7 +335,7 @@ function recapView(){
 }
 function header(){
   var y=S.month.slice(0,4),m=+S.month.slice(5);
-  return'<div class="row between"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
+  return'<div class="row between"><div><h1>Planning GL CAP 3000</h1></div><div class="row"><button type="button" class="btn" data-act="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 style="min-width:170px;text-align:center">'+MONTHS[m-1].replace(/^./,function(c){return c.toUpperCase()})+" "+y+'</h2><button type="button" class="btn" data-act="month" data-n="1" aria-label="Mois suivant">›</button>'+(DEMO?"":'<a class="btn sm app" href="../">Congés</a><button type="button" class="btn sm" data-act="logout">Se déconnecter</button>')+"</div></div>"+
     (DEMO?'<div class="demo">Essai : tu peux tout modifier, rien n\'est enregistré. Recharge la page pour revenir au planning de départ.</div>':"")+
     '<div class="row"><button type="button" class="btn" aria-pressed="'+(S.tab==="plan")+'" data-act="tab" data-t="plan">Planning</button><button type="button" class="btn" aria-pressed="'+(S.tab==="recap")+'" data-act="tab" data-t="recap">Récap du mois</button></div>';
 }
