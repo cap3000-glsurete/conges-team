@@ -723,12 +723,23 @@ function openFill(){
   var first=STEPS.filter(function(s){return remMonth(s[0])>1&&!S.fills.some(function(f){return f.step===s[0]})})[0];
   S.fill={step:first?first[0]:"CDP",use:{},h:{},j:{},prop:null,busy:false};drawFill();
 }
+function postNeed(post){var k={CDP:"cdp",SSIAP:"ssiap",PTX:"ptx",CAM:"cam",PREVOL:"prevol"}[post];return monthDays(S.month).reduce(function(t,d){var n=S.need[d];return t+(!n?0:post==="ADS"?n.ads-n.prevol:n[k])},0)}
+function postPosted(post){return monthDays(S.month).reduce(function(t,d){var r=dayCalc(d);return t+r.P[post]+(post==="CDP"?r.S+r.T:0)},0)}
+/* hours of a proposal, split between the post being filled and the rest */
+function propSplit(p){
+  var main=0,other=0;
+  p.cells.forEach(function(c){var o=build(c.a,c.d,{k:"VAC",p:c.p,s:c.s,e:c.e});if(!o||typeof o==="string")return;
+    var h=counted(o,agent(c.a)),x=o.p2==="CDP"&&p.step==="CDP"?1.5:0;
+    if(c.p===p.step)main+=h;else{main+=x;other+=h-x}});
+  return{main:main,other:other};
+}
 function propHtml(){
   var p=S.fill.prop;if(!p)return"";
-  var h=p.cells.reduce(function(t,c){return t+c.h},0),by={};
+  var by={},sp=propSplit(p);
   p.cells.forEach(function(c){by[c.a]=(by[c.a]||0)+1});
-  var out='<div class="res"><strong>'+p.cells.length+" vacation"+(p.cells.length>1?"s":"")+" · "+hh(h)+"</strong>"+
-    (p.step==="CDP"&&p.cells.some(function(c){return c.p==="CAM"})?'<span class="small">Dont les fermetures 12:00–20:30 (caméra puis CDP) quand le CDP fait 07:00–19:00.</span><br>':"")+
+  var out='<div class="res"><strong>Besoin '+stepName(p.step).toLowerCase().replace("ssiap","SSIAP").replace("ads","ADS")+" : "+hh(postNeed(p.step))+"</strong>"+
+    "Déjà posé : "+hh(postPosted(p.step))+" · proposé : "+hh(sp.main)+" ("+p.cells.length+" vacation"+(p.cells.length>1?"s":"")+") · reste : "+hh(p.left)+"<br>"+
+    (sp.other>0?'<span class="small">En plus, hors de ce besoin : '+hh(sp.other)+" de caméra (début des fermetures 12:00–20:30, déduites du besoin caméra).</span><br>":"")+
     (Object.keys(by).length?Object.keys(by).map(function(id){return esc(agent(id).n)+" "+by[id]+" (mois : "+num(p.hours[id])+" h)"}).join(" · "):"Rien à poser.")+"</div>";
   out+=p.holes.length?'<div class="warn o"><b>Reste à couvrir : '+hh(p.left)+" sur "+p.holes.length+" jour"+(p.holes.length>1?"s":"")+"</b><br>"+p.holes.map(function(x){return dshort(x.d)+" : "+hh(x.h)}).join(" · ")+'<br><span class="small">Personne de libre sans alerte rouge ni dépassement des heures visées.</span></div>':'<div class="res">Besoin couvert pour ce poste.</div>';
   if(p.cells.length)out+='<button type="button" class="btn pri" data-act="fillgo">Poser dans la grille</button>';
