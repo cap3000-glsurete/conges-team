@@ -239,7 +239,7 @@ function startLogin(){
   render(true);
   if(!S.team)return;
   rpc("ct_team",{p_team:S.team}).then(function(j){
-    if(j&&j.agents){S.login.agents=j.agents;S.login.step="names"}else{S.team=null;store("ct_team",null)}
+    if(j&&j.agents){S.login.agents=j.agents;S.login.step="names";var me=store("ct_me"),ma=me&&j.agents.filter(function(x){return x.id===me})[0];if(ma){S.login.pick=ma;S.login.step="pin"}}else{S.team=null;store("ct_team",null)}
     render(true);
   },function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)});
 }
@@ -310,9 +310,9 @@ function vLogin(){
   }else{
     var a=L.pick;
     h+="<h2>"+esc(a.name)+"</h2>"+(a.has_pin?
-        '<label class="f">Ton code personnel<input type="password" inputmode="numeric" id="l-pin" autocomplete="off" data-enter="lgo"></label><p class="small muted">Code oublié ? Demande à ton responsable de le réinitialiser : tu en choisiras un nouveau à ta prochaine connexion.</p>':
+        '<input type="text" id="l-user" value="'+esc(a.name)+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label class="f">Ton code personnel<input type="password" inputmode="numeric" id="l-pin" autocomplete="current-password" data-enter="lgo"></label><p class="small muted">Code oublié ? Demande à ton responsable de le réinitialiser : tu en choisiras un nouveau à ta prochaine connexion.</p>':
         '<p class="small muted">Première connexion : choisis ton code personnel, 4 chiffres ou plus. Toi seul le connais.</p><label class="f">Nouveau code<input type="password" inputmode="numeric" id="l-pin" autocomplete="off"></label><label class="f">Encore une fois<input type="password" inputmode="numeric" id="l-pin2" autocomplete="off" data-enter="lgo"></label>')+
-      '<label class="row"><input class="check" type="checkbox" id="l-keep"> Rester connecté sur cet appareil</label><p class="small muted">Ne coche pas cette case sur un poste partagé comme le PC sécurité.</p>'+msg+
+      '<label class="row"><input class="check" type="checkbox" id="l-keep"'+(store("ct_me")===a.id?" checked":"")+'> Rester connecté sur cet appareil</label><p class="small muted">Case cochée : l\'appli te garde connecté, et si elle te déconnecte pour inactivité, elle te redemande seulement ton code. Ne la coche pas sur un poste partagé comme le PC sécurité.</p>'+msg+
       '<div class="row"><button class="btn pri" data-act="lgo">Se connecter</button><button class="btn" data-act="lback">Retour</button></div>';
   }
   return h+'</section><p class="small muted">Connexion protégée : code d\'équipe, puis code personnel chiffré. Après 5 erreurs, le compte est bloqué 15 minutes.</p>';
@@ -555,7 +555,7 @@ var A={
       if(j&&j.agents){S.team=v;store("ct_team",v);S.login.agents=j.agents;S.login.step="names"}
       else S.login.msg=j&&j.error==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":"Code d'équipe incorrect.";
       render(true)},function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
-  teamreset:function(){S.team=null;store("ct_team",null);S.login={step:"team",agents:[],pick:null,msg:""};render(true)},
+  teamreset:function(){S.team=null;store("ct_team",null);store("ct_me",null);S.login={step:"team",agents:[],pick:null,msg:""};render(true)},
   lpick:function(d){var a=S.login.agents.filter(function(x){return x.id===d.id})[0];if(!a)return;S.login.pick=a;S.login.step="pin";S.login.msg="";render(true)},
   lback:function(){S.login.step="names";S.login.msg="";render(true)},
   lgo:function(){var L=S.login,a=L.pick,pin=String($("#l-pin").value||"").trim(),keep=$("#l-keep").checked;
@@ -563,7 +563,7 @@ var A={
     if(!a.has_pin&&pin!==String($("#l-pin2").value||"").trim()){L.msg="Les deux codes ne sont pas identiques.";render(true);return}
     L.msg="";
     rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin}).then(function(j){
-      if(j&&j.token){setToken(j.token,keep);S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
+      if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
       var e=j&&j.error;
       if(e==="pin")L.msg="Code incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.";
       else if(e==="locked")L.msg="Trop d'erreurs : ce compte est bloqué 15 minutes. Ton responsable peut réinitialiser ton code.";
