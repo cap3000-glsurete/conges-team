@@ -226,9 +226,15 @@ function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,tru
 function doLogout(silent){
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
   setToken(null);S.ready=false;S.sheet=null;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
-  S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":""};
+  S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};
   startLogin();
 }
+/* inactivity: agents are signed out after 15 min without use; the manager is not */
+var IDLE_MIN=15,lastAct=Date.now();
+function idleCheck(){if(S.ready&&S.token&&!S.mgr&&Date.now()-lastAct>IDLE_MIN*60000){S.idleOut=true;doLogout();S.idleOut=false}}
+["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.ready&&S.token&&!S.mgr&&Date.now()-lastAct>IDLE_MIN*60000))lastAct=Date.now()},{passive:true,capture:true})});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)idleCheck()});
+setInterval(idleCheck,30000);
 function startLogin(){
   render(true);
   if(!S.team)return;
