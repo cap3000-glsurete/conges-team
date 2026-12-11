@@ -108,6 +108,7 @@ a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-fl
 .top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff}.top a.app{color:#fff}.top :focus-visible{outline-color:#fff}
 .scroll,details.box,.dlist,.dsum,.login,.btn:not(.pri){box-shadow:var(--lift)}.top .btn:not(.pri){box-shadow:none}
 .grid thead th{background:#eef5f9;color:var(--accent)}
+.grid thead th.ferie{background:#7B1E3A;color:#fff}.cell.JF{background:#D9D9D9;color:#7B1E3A}.cell.JF .h{font-weight:700;letter-spacing:.06em}
 @media (max-width:700px){.page{padding:10px;gap:10px}h1{font-size:22px}h2{font-size:18px}.al .who{width:auto}.al .txt{flex-basis:100%;min-width:0}
 .grid{min-width:980px}.grid colgroup col:first-child{width:88px!important}.grid td{padding:2px}.cell{padding:0 4px}.cell .h{font-size:12.5px}.cell .s{font-size:11px}.btn.sm{min-height:40px}}
 /* Habillage carbone (essai) : contours et en-tête seulement, la feuille et les cases restent claires.
@@ -202,6 +203,9 @@ function holiday(d){var y=d.slice(0,4),f=FER[y];
   if(!f){var e=easter(+y);f=FER[y]={};["01-01","05-01","05-08","07-14","08-15","11-01","11-11","12-25"].forEach(function(x){f[y+"-"+x]=1});[1,39,50].forEach(function(n){f[add(e,n)]=1})}
   return!!f[d]}
 function noCp(d){return dow(d)===6||holiday(d)}
+/* a holiday with no need at all: the site is closed, the whole column reads FÉRIÉ */
+function closed(d){var n=S.need[d];return holiday(d)&&!!n&&!(n.ads||n.cam||n.cdp||n.ptx||n.ssiap)}
+function quiet(s){return!s||(s.k!=="VAC"&&s.k!=="FOR"&&!isAbs(s))}
 
 /* ---------- model ---------- */
 function virt(k){var x=S.abs[k];if(!x||x.st!=="approved"||x.half)return null;
@@ -338,6 +342,7 @@ function agentSum(ag,days){var o={h:0,paid:0,work:0,off:0,cp:0,extra:0,abs:0,abs
 function shownAgents(){var days=monthDays(S.month);return S.agents.filter(function(a){return a.active!==false||days.some(function(d){return get(a.id,d)})})}
 function cellHtml(ag,d,marks){
   var s=get(ag.id,d),out=d.slice(0,7)!==S.month,cls="cell",a="",b="",tip=[],x=out?null:S.abs[ag.id+"|"+d];
+  if(!out&&closed(d)&&quiet(s))return'<button type="button" class="cell JF" data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'" title="Jour férié : site fermé" aria-label="'+esc(ag.n+" "+dlong(d)+" férié")+'"><span class="h">FÉRIÉ</span></button>';
   if(!s){cls+=" empty";a=out?"":S.opened?"OFF":"+";if(S.opened&&!out)cls+=" canvas"}
   else if(s.virt){cls+=" virt "+(s.k==="ABS"?"ABS":s.k);
     if(s.k==="CP"){a="CP";b=hh(s.h)+" · congé"}else if(s.k==="OFF"){a="OFF";b="en congé"}else{a=SHORT[s.virt]||"Absent";b="validé"}}
@@ -428,7 +433,7 @@ function planView(){
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
-  html+='<div class="scroll"><table class="grid"><colgroup><col style="width:122px"><col span="7"><col style="width:86px"><col style="width:92px"></colgroup><thead><tr><th scope="col">Agent</th>'+days.map(function(d){return'<th scope="col">'+DOW[dow(d)].slice(0,3).replace(/^./,function(c){return c.toUpperCase()})+" "+dm(d)+"</th>"}).join("")+'<th scope="col" class="tot">Semaine</th><th scope="col" class="tot">Mois</th></tr></thead><tbody>';
+  html+='<div class="scroll"><table class="grid"><colgroup><col style="width:122px"><col span="7"><col style="width:86px"><col style="width:92px"></colgroup><thead><tr><th scope="col">Agent</th>'+days.map(function(d){return'<th scope="col"'+(closed(d)&&d.slice(0,7)===S.month?' class="ferie"':"")+'>'+DOW[dow(d)].slice(0,3).replace(/^./,function(c){return c.toUpperCase()})+" "+dm(d)+"</th>"}).join("")+'<th scope="col" class="tot">Semaine</th><th scope="col" class="tot">Mois</th></tr></thead><tbody>';
   shownAgents().forEach(function(ag){
     var w=agentSum(ag,inM),m=agentSum(ag,mdays);
     function tot(o){return hh(o.h)+(o.paid?"<small>"+hh(o.h+o.paid)+" avec pause</small>":"")+(o.extra?"<small>dont "+hh(o.extra)+" en plus</small>":"")+(o.abs?'<small class="neg">abs. '+(o.absH?"−"+hh(o.absH):o.abs)+"</small>":"")+(o.rtn?'<small class="neg">retard −'+o.rtm+" min</small>":"")}
@@ -452,7 +457,7 @@ function dayView(days,inM,marks){
   var d=S.day,c=dayCalc(d);
   var h='<div class="days">'+days.map(function(x){var inside=inM.indexOf(x)>=0,al=Object.keys(marks).some(function(k){return k.slice(-10)===x});
     return'<button type="button" data-act="day" data-d="'+x+'"'+(inside?"":" disabled")+' aria-pressed="'+(x===d)+'">'+DOW[dow(x)].slice(0,3)+"<b>"+(+x.slice(8))+"</b>"+(al?"<i></i>":"")+"</button>"}).join("")+"</div>";
-  h+='<div class="dsum"><b>'+dlong(d).replace(/^./,function(z){return z.toUpperCase()})+"</b>"+(c.n?"<div>Posé <b>"+hh(c.posted)+"</b> · besoin "+hh(c.need)+"</div><div>"+ecTxt(c.ec,c.posted-c.need).replace(/<br>/g," · ")+"</div>":'<div class="muted">Besoin non saisi · posé '+hh(c.posted)+"</div>")+(c.extra?"<div>En plus (hors besoin) : <b>"+hh(c.extra)+"</b></div>":"")+"</div>";
+  h+='<div class="dsum"><b>'+dlong(d).replace(/^./,function(z){return z.toUpperCase()})+(closed(d)?" · férié, fermé":"")+"</b>"+(c.n?"<div>Posé <b>"+hh(c.posted)+"</b> · besoin "+hh(c.need)+"</div><div>"+ecTxt(c.ec,c.posted-c.need).replace(/<br>/g," · ")+"</div>":'<div class="muted">Besoin non saisi · posé '+hh(c.posted)+"</div>")+(c.extra?"<div>En plus (hors besoin) : <b>"+hh(c.extra)+"</b></div>":"")+"</div>";
   h+='<div class="dlist">'+shownAgents().map(function(ag){var w=agentSum(ag,inM);
     return'<div class="dline"><div class="n">'+esc(ag.n)+"<small>sem. "+hh(w.h)+(w.paid?" ("+num(w.h+w.paid)+")":"")+"</small></div>"+cellHtml(ag,d,marks)+"</div>"}).join("")+"</div>";
   return h;
@@ -828,7 +833,7 @@ function ficheRows(ag){
   days.forEach(function(d,i){
     var s=get(ag.id,d),v=s&&s.k==="VAC",h=s?s.h:0,p=v?s.pm/60:0;
     wh+=h;wp+=p;th+=h;tp+=p;if(isRest(s))rest++;
-    rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):isAbs(s)?"0":"",profile(s)],fill:isAbs(s)?"#F4C7C3":isRest(s)?"#D9D9D9":s&&s.k==="CP"?"#FFF2CC":null});
+    rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):isAbs(s)?"0":"",closed(d)&&quiet(s)?"FÉRIÉ":profile(s)],fill:isAbs(s)?"#F4C7C3":isRest(s)||(closed(d)&&quiet(s))?"#D9D9D9":s&&s.k==="CP"?"#FFF2CC":null});
     if(s&&!s.virt&&(isAbs(s)||s.rt||s.rpl)&&(s.note||s.rt))obs.push(dm(d)+" : "+[s.rt?"arrivé à "+hm(toMin(s.s)+s.rt):"",s.note].filter(Boolean).join(" - "));
     if(dow(d)===6||i===days.length-1){rows.push({week:true,cells:["Total semaine","","","",wp?dec2(wp):"",dec2(wh),""]});wh=0;wp=0}
   });
@@ -886,14 +891,14 @@ function drawTeam(doc){
     var days=[],i;for(i=0;i<7;i++)days.push(add(w,i));
     var inM=days.filter(function(d){return d.slice(0,7)===S.month});
     doc.setDrawColor(130);doc.setLineWidth(.15);doc.setTextColor(0);doc.setFont("helvetica","bold");
-    var x=x0;function head(t,wid){box(doc,x,y,wid,HH,"#BFBFBF");doc.setFontSize(8.5);doc.text(txt(t),x+wid/2,y+4.2,{align:"center"});x+=wid}
-    head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd)});head("Semaine",wt);
+    var x=x0;function head(t,wid,off){box(doc,x,y,wid,HH,off?"#7B1E3A":"#BFBFBF");doc.setTextColor(off?255:0);doc.setFontSize(8.5);doc.text(txt(off?t+" - FÉRIÉ":t),x+wid/2,y+4.2,{align:"center"});doc.setTextColor(0);x+=wid}
+    head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd,d.slice(0,7)===S.month&&closed(d))});head("Semaine",wt);
     y+=HH;
     ags.forEach(function(ag){
       var x=x0,base=y+H/2+1.1;box(doc,x,y,wa,H);doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(txt(ag.n).slice(0,20),x+1.5,base);x+=wa;
       days.forEach(function(d){
         if(d.slice(0,7)!==S.month){box(doc,x,y,wd,H);x+=wd;return}
-        var c=cellPaint(get(ag.id,d));box(doc,x,y,wd,H,c[0]);
+        var v=get(ag.id,d),c=closed(d)&&quiet(v)?["#D9D9D9","FÉRIÉ",""]:cellPaint(v);box(doc,x,y,wd,H,c[0]);
         if(c[3])doc.setTextColor(255);else doc.setTextColor(0);
         var main=txt(c[1]),sub=txt(c[2]),wm,ws2=0;
         doc.setFont("helvetica","bold");doc.setFontSize(8.5);wm=doc.getTextWidth(main);
