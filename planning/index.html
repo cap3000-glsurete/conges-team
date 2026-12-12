@@ -631,14 +631,14 @@ function proposeOnce(step,opts,order){
     var score=(hours[a.id]+o.h)/(target||1)+(rank-1)*10;
     if(computeAlerts(next).some(function(x){return x.a===a.id&&x.type==="repos"&&x.dates.indexOf(d)>=0}))score+=0.4;
     var fp=a.fill;
-    if(fp.repos&&fp.repos.indexOf(dow(d))>=0)score+=5;
+    if(fp.repos&&fp.repos.indexOf(dow(d))>=0)score+=25;
     if(fp.garde&&fp.garde.indexOf(dow(d))>=0&&!monthDays(S.month).some(function(x){return x!==d&&fp.garde.indexOf(dow(x))>=0&&!isWork(work[a.id+"|"+x])}))score+=5;
     var run=0,x=add(d,-1);while(run<6&&isWork(work[a.id+"|"+x])){run++;x=add(x,-1)}
     score+=run*0.02;
     if(fp.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){
       /* strict A/B: the two main SSIAP swap every week, month after month; a week with a CP or a hole does not break the count */
       var am=s==="07:00",w=monday(d),mp=abMorning(w),cur=0,i;
-      if(mp&&am!==(a.id===mp))score+=0.8;
+      if(mp&&am!==(a.id===mp))score+=12;
       for(i=0;i<7;i++)cur+=half(work[a.id+"|"+add(w,i)]);
       if(cur)score+=(cur>0)===am?-0.2:0.2;
     }
