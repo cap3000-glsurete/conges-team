@@ -177,7 +177,7 @@ var DOW=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
 var LEAVE={CP:"CP",ABS:"Absence / indispo",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUTRE:"Autre"};
 var SHORT={ABS:"Absent",CSS:"Sans solde",RECUP:"Récup",EXC:"Congé exc.",MAR:"Mariage",DEC:"Décès",AUTRE:"Absent"};
 
-var S={month:"2026-12",week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},abs:{},absList:[],swaps:[],opened:false,cgOpen:false,prepOpen:!window.matchMedia("(max-width:700px)").matches,draft:null,fill:null,fills:[],cibles:{},prev:{},token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
+var S={nd:null,month:"2026-12",week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},abs:{},absList:[],swaps:[],opened:false,cgOpen:false,prepOpen:!window.matchMedia("(max-width:700px)").matches,draft:null,fill:null,fills:[],cibles:{},prev:{},token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
 var NARROW=window.matchMedia("(max-width:700px)");
 
 /* ---------- dates & numbers ---------- */
@@ -419,7 +419,7 @@ function planView(){
   function inWeek(a,w){var end=add(w,6);return a.dates.some(function(d){return d>=w&&d<=end&&d.slice(0,7)===S.month})}
   var days=[];for(var i=0;i<7;i++)days.push(add(S.week,i));
   var inM=days.filter(function(d){return d.slice(0,7)===S.month}),mdays=monthDays(S.month);
-  var html=monthBox()+leaveBox()+(S.opened||mdays.some(function(d){return S.need[d]})?'<div><button type="button" class="btn pri j-fill" data-act="fillmenu">'+icon("fill")+'Remplir le mois</button></div>':"")+'<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
+  var html=monthBox()+leaveBox()+(S.opened||mdays.some(function(d){return S.need[d]})?'<div><button type="button" class="btn pri j-fill" data-act="fillmenu">'+icon("fill")+'Remplir le mois</button> <button type="button" class="btn" data-act="needs">Besoins du mois</button></div>':"")+'<div class="row">'+ws.map(function(w){var a=w<mdays[0]?mdays[0]:w,b=add(w,6);if(b>mdays[mdays.length-1])b=mdays[mdays.length-1];
     var n=open.filter(function(x){return inWeek(x,w)}),r=n.filter(function(x){return x.level==="r"}).length;
     return'<button type="button" class="btn sm j-week" aria-pressed="'+(w===S.week)+'" data-act="week" data-w="'+w+'">'+(+a.slice(8))+" – "+dm(b)+(n.length?'<span class="badge'+(r?"":" o")+'">'+n.length+"</span>":"")+"</button>"}).join("")+"</div>";
   var wk=al.filter(function(x){return inWeek(x,S.week)}),wo=wk.filter(function(x){return !S.ok[x.key]}),wd=wk.filter(function(x){return S.ok[x.key]});
@@ -528,7 +528,7 @@ function openEditor(a,d){
   drawEditor();
   var f=document.querySelector("#layer .chip[aria-pressed=true]")||document.querySelector("#layer button");if(f)f.focus();
 }
-function closeEditor(){S.draft=null;S.fill=null;document.getElementById("layer").innerHTML=""}
+function closeEditor(){S.draft=null;S.fill=null;S.nd=null;document.getElementById("layer").innerHTML=""}
 function preview(){
   var f=S.draft,o=build(f.a,f.d,f),ag=agent(f.a);
   if(typeof o==="string")return'<div class="warn o">'+esc(o)+"</div>";
@@ -602,6 +602,16 @@ function proposeOnce(step,opts,order){
   S.agents.forEach(function(a){hours[a.id]=monthHours(work,a.id)});
   var redCache={};
   function reds(id,cells){return computeAlerts(cells).filter(function(x){return x.a===id&&x.level==="r"&&HARD[x.type]}).map(function(x){return x.key})}
+  /* who does the mornings in week w: look back to the latest week where one of the two main SSIAP clearly had the mornings and the other the afternoons, then flip once per week */
+  function abMorning(w){
+    var alt=ags.filter(function(b){return b.fill.alterne});if(alt.length<2)return null;
+    for(var k=1;k<=12;k++){
+      var wk=add(w,-7*k),m=null,mc=0,aft=false;
+      alt.forEach(function(b){var n=0,t=0,j,h;for(j=0;j<7;j++){h=half(work[b.id+"|"+add(wk,j)]);if(h>0)n++;else if(h<0)t++}
+        if(n>mc){mc=n;m=b.id}if(t>0&&n===0)aft=true});
+      if(m&&aft){if(k%2===0)return m;var o=alt.filter(function(b){return b.id!==m})[0];return o?o.id:null}
+    }
+    return null}
   function free(a,d){
     var k=a.id+"|"+d,x=work[k];
     if(x&&!(x.k==="OFF"&&x.dispo&&!x.prot&&!x.virt))return false;
@@ -626,10 +636,9 @@ function proposeOnce(step,opts,order){
     var run=0,x=add(d,-1);while(run<6&&isWork(work[a.id+"|"+x])){run++;x=add(x,-1)}
     score+=run*0.02;
     if(fp.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){
-      /* the two main SSIAP swap each week: last week's morning one takes the afternoons */
-      var am=s==="07:00",w=monday(d),lead=null,most=0,cur=0,i;
-      ags.forEach(function(b){if(!b.fill.alterne)return;var n=0;for(var j=0;j<7;j++)if(half(work[b.id+"|"+add(w,j-7)])===1)n++;if(n>most){most=n;lead=b.id}});
-      if(lead&&(am===(a.id===lead)))score+=0.8;
+      /* strict A/B: the two main SSIAP swap every week, month after month; a week with a CP or a hole does not break the count */
+      var am=s==="07:00",w=monday(d),mp=abMorning(w),cur=0,i;
+      if(mp&&am!==(a.id===mp))score+=0.8;
       for(i=0;i<7;i++)cur+=half(work[a.id+"|"+add(w,i)]);
       if(cur)score+=(cur>0)===am?-0.2:0.2;
     }
@@ -724,6 +733,70 @@ function propose(step,opts){
   orders.forEach(function(o){var p=proposeOnce(step,opts,o);if(!out||p.score<out.score-0.001)out=p});
   return out;
 }
+
+/* Besoins du mois : tableau à remplir, corriger ou coller depuis Excel */
+var NK=["ads","cam","cdp","ptx","ssiap","prevol"],NL=["ADS","Caméra","Chef de poste","Pointeau","SSIAP","dont prévol"];
+function parseN(v){var t=String(v==null?"":v).trim().replace(/\s/g,"").replace(",",".");if(t==="")return 0;if(!/^\d{1,3}(\.\d{1,2})?$/.test(t))return null;return+t}
+function openNeeds(){
+  var rows={};
+  monthDays(S.month).forEach(function(d){var n=S.need[d]||{},r={};NK.forEach(function(k){r[k]=n[k]?String(n[k]).replace(".",","):""});rows[d]=r});
+  S.nd={rows:rows,tot:{}};drawNeeds();
+}
+function ndTotals(){
+  var t={};NK.forEach(function(k){t[k]=0});
+  monthDays(S.month).forEach(function(d){NK.forEach(function(k){var v=parseN(S.nd.rows[d][k]);if(v)t[k]+=v})});
+  return t;
+}
+function updateNeeds(){
+  var t=ndTotals();
+  NK.forEach(function(k,i){
+    var a=document.getElementById("ndt-"+k),g=document.getElementById("ndg-"+k);if(a)a.textContent=num(t[k]);
+    if(g){var f=S.nd.tot[k],v=f===undefined||String(f).trim()===""?null:parseN(f);
+      g.textContent=v===null?"":(Math.abs(t[k]-v)<0.001?"✓":(t[k]-v>0?"+":"")+num(t[k]-v)+" h")}
+  });
+}
+function drawNeeds(){
+  var nd=S.nd;if(!nd)return;
+  var days=monthDays(S.month);
+  var h='<div class="overlay" data-act="bg"><div class="panel" style="width:min(760px,100%)" role="dialog" aria-modal="true" aria-label="Besoins du mois">';
+  h+='<div class="row between"><h2>Besoins de '+monthName(S.month)+'</h2><button type="button" class="btn sm" data-act="close">Fermer</button></div>';
+  h+='<p class="muted small">Chiffres de la fiche de la direction, en heures. Tu peux corriger une case, ou copier un tableau depuis Excel et le coller dans la première case. Un jour férié fermé = tout à zéro. Rien n\'est pris en compte tant que tu n\'as pas enregistré.</p>';
+  h+='<div class="scroll"><table class="stat"><thead><tr><th>Jour</th>'+NL.map(function(l){return"<th>"+l+"</th>"}).join("")+"</tr></thead><tbody>";
+  days.forEach(function(d){
+    h+='<tr><th>'+dshort(d)+"</th>"+NK.map(function(k){return'<td><input type="text" inputmode="decimal" style="width:64px" aria-label="'+dshort(d)+" "+esc(NL[NK.indexOf(k)])+'" data-nd="'+d+"|"+k+'" value="'+esc(nd.rows[d][k])+'"></td>'}).join("")+"</tr>";
+  });
+  h+='<tr><th>Total calculé</th>'+NK.map(function(k){return'<td><b id="ndt-'+k+'"></b></td>'}).join("")+"</tr>";
+  h+='<tr><th>Total de la fiche</th>'+NK.map(function(k){return'<td><input type="text" inputmode="decimal" style="width:64px" aria-label="Total fiche '+esc(NL[NK.indexOf(k)])+'" data-nt="'+k+'" value="'+esc(nd.tot[k]||"")+'"></td>'}).join("")+"</tr>";
+  h+='<tr><th>Écart</th>'+NK.map(function(k){return'<td><span id="ndg-'+k+'"></span></td>'}).join("")+"</tr>";
+  h+='</tbody></table></div><p class="muted small">« Total de la fiche » est facultatif : tape les totaux écrits en bas de la fiche pour voir l\'écart. La fiche arrondit parfois ses totaux (jusqu\'à 0,5 h) ; compare plutôt jour par jour si l\'écart est petit.</p>';
+  h+='<div class="row"><button type="button" class="btn pri" data-act="needsave">Enregistrer les besoins</button><button type="button" class="btn" data-act="close">Annuler</button></div>';
+  h+="</div></div>";
+  var layer=document.getElementById("layer"),pn=layer.querySelector(".panel"),top=pn?pn.scrollTop:0;
+  layer.innerHTML=h;layer.querySelector(".panel").scrollTop=top;updateNeeds();
+}
+function readNeeds(el){
+  var nd=S.nd;if(!nd||!el.dataset)return false;
+  if(el.dataset.nd){var p=el.dataset.nd.split("|");nd.rows[p[0]][p[1]]=el.value}
+  else if(el.dataset.nt)nd.tot[el.dataset.nt]=el.value;
+  else return false;
+  updateNeeds();return true;
+}
+function saveNeeds(el){
+  var nd=S.nd,rows=[],bad=null;if(!nd)return;
+  monthDays(S.month).forEach(function(d){var o={d:d};NK.forEach(function(k,i){var v=parseN(nd.rows[d][k]);if(v===null)bad=bad||dshort(d)+" · "+NL[i];o[k]=v});rows.push(o)});
+  if(bad){toast("Chiffre incorrect : "+bad+".");return}
+  if(DEMO){rows.forEach(function(o){S.need[o.d]={ads:o.ads,cam:o.cam,cdp:o.cdp,ptx:o.ptx,ssiap:o.ssiap,prevol:o.prevol}});closeEditor();render();toast("Besoins enregistrés (essai).");return}
+  el.disabled=true;
+  call("ct_plan_need",{p_month:S.month,p_rows:rows}).then(function(j){el.disabled=false;if(j){apply(j);closeEditor();render();toast("Besoins enregistrés.")}});
+}
+document.addEventListener("paste",function(ev){
+  var t=ev.target;if(!S.nd||!t||!t.dataset||!t.dataset.nd)return;
+  var txt=(ev.clipboardData||window.clipboardData).getData("text");if(!txt||!/[\t\n]/.test(txt.replace(/\s+$/,"")))return;
+  ev.preventDefault();
+  var p=t.dataset.nd.split("|"),days=monthDays(S.month),r0=days.indexOf(p[0]),c0=NK.indexOf(p[1]);
+  txt.replace(/\r/g,"").replace(/\n+$/,"").split("\n").forEach(function(line,i){line.split("\t").forEach(function(v,j){var d=days[r0+i],k=NK[c0+j];if(d&&k)S.nd.rows[d][k]=v.trim().replace(/\s/g,"")})});
+  drawNeeds();
+});
 function openFill(){
   var first=STEPS.filter(function(s){return remMonth(s[0])>1&&!S.fills.some(function(f){return f.step===s[0]})})[0];
   S.fill={step:first?first[0]:"CDP",use:{},h:{},j:{},prop:null,busy:false};drawFill();
@@ -1027,6 +1100,8 @@ document.addEventListener("click",function(ev){
     el.disabled=true;var nm=S.month;call("ct_plan_new",{p_month:nm}).then(function(j){if(j&&nm===S.month)apply(j);render()})}
   else if(a==="pdfmenu")openPdf();
   else if(a==="fillmenu")openFill();
+  else if(a==="needs")openNeeds();
+  else if(a==="needsave")saveNeeds(el);
   else if(a==="step"){S.fill.step=el.dataset.s;S.fill.prop=null;drawFill()}
   else if(a==="propose"){if(!S.fill.busy)runPropose()}
   else if(a==="fillgo")doFill(el);
@@ -1045,7 +1120,7 @@ document.addEventListener("click",function(ev){
   else if(a==="lpick"){S.login.pick=S.login.agents.filter(function(x){return x.id===el.dataset.id})[0];S.login.step="pin";S.login.msg="";render()}
   else if(a==="lback"){S.login.step="names";S.login.msg="";render()}
 });
-document.addEventListener("input",function(ev){if(!readFill(ev.target))readField(ev.target)});
+document.addEventListener("input",function(ev){if(!readFill(ev.target)&&!readNeeds(ev.target))readField(ev.target)});
 document.addEventListener("change",function(ev){if(readField(ev.target)&&/^f-(s|e)$/.test(ev.target.id)){var f=S.draft;document.querySelectorAll('#layer [data-act="preset"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.s===f.s&&b.dataset.e===f.e))})}});
 document.addEventListener("toggle",function(ev){var i=ev.target.id;if(i==="albox")S.alOpen=ev.target.open;else if(i==="cgbox")S.cgOpen=ev.target.open;else if(i==="prepbox")S.prepOpen=ev.target.open},true);
 document.addEventListener("submit",function(ev){ev.preventDefault();var f=ev.target.dataset.form;if(f==="team")submitTeam();else if(f==="pin")submitPin()});
