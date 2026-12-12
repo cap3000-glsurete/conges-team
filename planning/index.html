@@ -622,6 +622,8 @@ function proposeOnce(step,opts,order){
   /* null when it cannot be placed without a red alert or beyond the target hours */
   function tryShift(a,d,p,s,e,rank){
     if(opts.use[a.id]===false||!free(a,d))return null;
+    /* trame A/B des deux SSIAP principaux : imposée, jamais l'inverse ; le trou éventuel est signalé */
+    if(a.fill.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){var mp0=abMorning(monday(d));if(mp0&&(s==="07:00")!==(a.id===mp0))return null}
     var o=build(a.id,d,{k:"VAC",p:p,s:s,e:e});if(!o||typeof o==="string")return null;
     var k=a.id+"|"+d,target=opts.h[a.id];if(target==null)target=defTarget(a);
     if(target<=0||hours[a.id]+o.h>target+10.01)return null;
