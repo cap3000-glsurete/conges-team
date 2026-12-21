@@ -1043,7 +1043,10 @@ function drawFill(){
   var opts=fillOpts(),list=candidates(f.step),r=remMonth(f.step),cur=allCells();
   var h='<div class="overlay" data-act="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="Remplir le mois">';
   h+='<div class="row between"><h2>Remplir '+monthName(S.month)+'</h2><button type="button" class="btn sm" data-act="close">Fermer</button></div>';
-  h+='<div class="chips">'+STEPS.map(function(s,i){var left=remMonth(s[0]);return'<button type="button" class="chip" aria-pressed="'+(f.step===s[0])+'" data-act="step" data-s="'+s[0]+'">'+(i+1)+" "+s[1]+' <span class="muted small">'+(left>1?num(left)+" h":"✓")+"</span></button>"}).join("")+"</div>";
+  h+='<div class="chips">'+STEPS.map(function(s,i){var left=remMonth(s[0]);return'<button type="button" class="chip" aria-pressed="'+(f.step===s[0])+'" data-act="step" data-s="'+s[0]+'">'+s[1]+' <span class="muted small">'+(left>1?num(left)+" h":"✓")+"</span></button>"}).join("")+"</div>";
+  /* où sont les heures qui restent pour ce profil */
+  var rest=monthDays(S.month).map(function(d){return{d:d,h:remOf(f.step,dayCalc(d))}}).filter(function(x){return x.h>0.01});
+  if(rest.length)h+='<div class="warn o"><b>'+stepName(f.step)+" : "+hh(rest.reduce(function(t,x){return t+x.h},0))+" à couvrir sur "+rest.length+" jour"+(rest.length>1?"s":"")+"</b><br>"+rest.map(function(x){return dshort(x.d)+" : "+hh(x.h)}).join(" · ")+"</div>";
   if(S.fills.length)h+="<div>"+S.fills.map(function(x){return'<div class="row between lv"><span>Posé : '+stepName(x.step)+" ("+x.n+' vac.)</span><button type="button" class="btn sm" data-act="unfill" data-id="'+x.id+'">Annuler cette étape</button></div>'}).join("")+"</div>";
   var nn=monthDays(S.month).filter(function(d){return S.need[d]}).length,todo=nn&&r>1;
   if(!nn)h+='<div class="warn o">Les besoins de '+monthName(S.month)+" ne sont pas saisis.</div>";
