@@ -156,6 +156,14 @@ body{background:transparent;min-height:100vh}
 .cell.rpl,.cell.late{height:auto;min-height:60px;padding-top:2px;padding-bottom:3px}
 .cell .tag{display:block;width:max-content;max-width:100%;margin-top:2px;border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cell .tag.r{background:#138a4b}.cell .tag.t{background:#9c2b1f}
+/* Glisser-déposer d'une vacation vers un autre agent */
+.cell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.cell.dragging{opacity:.35}
+.cell.drop{outline:2px dashed #2bb3a6;outline-offset:-3px}
+.cell.over{outline:3px solid #138a4b;outline-offset:-3px;box-shadow:0 0 0 3px rgba(19,138,75,.35)}
+.cell.busy{opacity:.5}
+.cell.ghost{position:fixed;z-index:30;margin:0;pointer-events:none;opacity:.93;box-shadow:0 10px 24px rgba(0,0,0,.4);transform:rotate(-2deg)}
 </style>
 </head>
 <body>
@@ -362,7 +370,7 @@ function cellHtml(ag,d,marks){
   var m=marks[ag.id+"|"+d];if(m)cls+=" al-"+m.level;
   if(out)cls+=" out";
   if(s&&s.note&&!s.virt)tip.push(s.note);else if(x&&x.note)tip.push(x.note);if(m)tip=tip.concat(m.texts);
-  return'<button type="button" class="'+cls+'"'+(out?" disabled":' data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'"')+' title="'+esc(tip.join("\n"))+'" aria-label="'+esc(ag.n+" "+dlong(d)+" "+(s?a+" "+b.replace(/<[^>]+>/g,""):"vide"))+'">'+
+  return'<button type="button" class="'+cls+'"'+(out?" disabled":' data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'"'+(s&&!s.virt&&s.k==="VAC"?' data-drag="1"':""))+' title="'+esc(tip.join("\n"))+'" aria-label="'+esc(ag.n+" "+dlong(d)+" "+(s?a+" "+b.replace(/<[^>]+>/g,""):"vide"))+'">'+
     (a?'<span class="h">'+a+"</span>":"")+(b?'<span class="s">'+b+"</span>":"")+(m&&!out?'<span class="mark '+(m.level==="o"?"o":"")+'">!</span>':"")+"</button>";
 }
 function alertRow(x,done){
@@ -429,7 +437,7 @@ function planView(){
   var marks={};
   open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
-  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span></div>';
+  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>";
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
@@ -1074,20 +1082,94 @@ function load(){
   var m=S.month;S.loading=true;render();
   return call("ct_plan_get",{p_month:m}).then(function(j){if(m!==S.month)return;S.loading=false;if(j)apply(j);render()});
 }
-/* fields = null empties the cell */
-function saveCell(a,d,fields,withUndo){
-  var before=S.cells[a+"|"+d]||null,o=fields?build(a,d,fields):null;
-  if(typeof o==="string"){toast(o);return Promise.resolve(false)}
+/* a saved cell back to editor fields (to restore it) */
+function fieldsOf(s){return s?Object.assign({},s,{pm:String(s.pm),arr:s.rt?hm(toMin(s.s)+s.rt):""}):null}
+/* writes one cell, no screen refresh: true, false (refused, already said) or an error text. fields = null empties the cell */
+function putCell(a,d,fields){
+  var o=fields?build(a,d,fields):null;
+  if(typeof o==="string")return Promise.resolve(o);
   function done(shift){
     var k=a+"|"+d;if(shift){shift.h=+shift.h;shift.pm=+shift.pm;S.cells[k]=shift}else delete S.cells[k];
     if(DEMO){if(shift)demoStore.cells[k]=shift;else delete demoStore.cells[k]}
-    render();
-    toast(withUndo?"Case enregistrée"+(DEMO?" (essai)":"")+".":"Saisie annulée.",withUndo?function(){saveCell(a,d,before?Object.assign({},before,{pm:String(before.pm),arr:before.rt?hm(toMin(before.s)+before.rt):""}):null,false)}:null);
     return true;
   }
   if(DEMO)return Promise.resolve(done(o));
   var p=o?{k:o.k,s:o.s,e:o.e,p:o.p,pm:o.k==="VAC"||(o.k==="ABS"&&o.s)?o.pm:null,hb:o.hb,rpl:o.rpl,rt:o.rt,dispo:o.dispo,prot:o.prot,note:o.note}:{k:""};
   return call("ct_plan_save",{p_agent:a,p_jour:d,p:p}).then(function(j){return j?done(j.shift):false});
+}
+function saveCell(a,d,fields,withUndo){
+  var before=S.cells[a+"|"+d]||null;
+  return putCell(a,d,fields).then(function(r){
+    if(typeof r==="string"){toast(r);return false}
+    if(!r)return false;
+    render();
+    toast(withUndo?"Case enregistrée"+(DEMO?" (essai)":"")+".":"Saisie annulée.",withUndo?function(){saveCell(a,d,fieldsOf(before),false)}:null);
+    return true;
+  });
+}
+
+/* ---------- glisser-déposer : donner une vacation à un autre agent, le même jour ---------- */
+var DRAG=null,dragAt=0,MOVING=false;
+function vacOf(s,prot){return{k:"VAC",s:s.s,e:s.e,p:s.p,pm:String(s.pm),hb:!!s.hb,rpl:!!s.rpl,arr:"",dispo:false,prot:!!prot,note:s.note||""}}
+function busy(a,d){var c=document.querySelector('#app .cell[data-a="'+a+'"][data-d="'+d+'"]');if(c)c.classList.add("busy")}
+/* B reprend la vacation de A, A passe en OFF ; si B travaille déjà ce jour-là, les deux vacations s'échangent */
+function moveVac(a,b,d){
+  var src=S.cells[a+"|"+d],A=agent(a),B=agent(b);if(MOVING||!src||src.k!=="VAC"||!A||!B||a===b)return;
+  var tgt=S.cells[b+"|"+d]||null,x=S.abs[b+"|"+d],swap=!!tgt&&tgt.k==="VAC",why=[];
+  if(tgt&&!swap){var lab={CP:"est en CP",ABS:"est noté absent",FOR:"est en formation",FERME:"a une case « Fermé »"}[tgt.k];if(lab)why.push(lab);if(tgt.prot)why.push("a une indispo protégée")}
+  if(x&&x.st!=="cancelled")why.push("a "+(x.st==="approved"?"un congé validé":"une demande en attente")+" dans CongésTeam ("+leaveText(x)+")");
+  if(why.length&&!window.confirm(B.n+" "+why.join(" et ")+", "+dlong(d)+".\n\nLui donner quand même la vacation de "+A.n+" ?"))return;
+  var nB=vacOf(src,tgt&&tgt.prot),nA=swap?vacOf(tgt,src.prot):{k:"OFF",prot:!!src.prot,note:""};
+  var msg=swap?"Échange du "+dshort(d)+" : "+A.n+" ↔ "+B.n+".":B.n+" reprend la vacation du "+dshort(d)+", "+A.n+" passe en OFF.";
+  MOVING=true;busy(a,d);busy(b,d);
+  putCell(b,d,nB).then(function(r){
+    if(r!==true){MOVING=false;render();if(typeof r==="string")toast(r);return}
+    return putCell(a,d,nA).then(function(r2){
+      if(r2===true){MOVING=false;render();toast(msg+(DEMO?" (essai)":""),function(){undoMove(a,b,d,src,tgt)});return}
+      return putCell(b,d,fieldsOf(tgt)).then(function(r3){MOVING=false;render();
+        toast(r3===true?"Connexion coupée : rien n'a changé. Réessaie.":"Attention : la vacation du "+dshort(d)+" est peut-être en double ("+A.n+" et "+B.n+"). Vérifie les deux cases.")});
+    });
+  }).catch(function(){MOVING=false;render()});
+}
+function undoMove(a,b,d,bA,bB){
+  if(MOVING)return;MOVING=true;busy(a,d);busy(b,d);
+  putCell(a,d,fieldsOf(bA)).then(function(r){
+    if(r!==true){MOVING=false;render();return}
+    return putCell(b,d,fieldsOf(bB)).then(function(r2){MOVING=false;render();
+      toast(r2===true?"Glisser-déposer annulé.":"Annulation incomplète : vérifie la case de "+agent(b).n+".")});
+  }).catch(function(){MOVING=false;render()});
+}
+function dragStart(){
+  var g=DRAG;if(!g||g.on)return;g.on=true;clearTimeout(g.timer);g.timer=null;
+  if(g.touch&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+  var r=g.el.getBoundingClientRect(),gh=g.el.cloneNode(true);
+  ["data-act","data-drag","data-a","data-d","title","aria-label"].forEach(function(n){gh.removeAttribute(n)});
+  gh.setAttribute("aria-hidden","true");gh.classList.remove("al-r","al-o");gh.classList.add("ghost");
+  gh.style.width=r.width+"px";gh.style.height=r.height+"px";g.ox=g.x-r.left;g.oy=g.y-r.top;
+  document.body.appendChild(gh);g.ghost=gh;
+  g.el.classList.add("dragging");document.body.classList.add("dragmode");
+  document.querySelectorAll('#app .cell[data-act="edit"][data-d="'+g.d+'"]').forEach(function(c){if(c.dataset.a!==g.a)c.classList.add("drop")});
+  dragMove(g.x,g.y);dragLoop();
+}
+function dragMove(x,y){
+  var g=DRAG;g.cx=x;g.cy=y;g.ghost.style.left=(x-g.ox)+"px";g.ghost.style.top=(y-g.oy)+"px";
+  var el=document.elementFromPoint(x,y);el=el&&el.closest?el.closest('#app .cell[data-act="edit"]'):null;
+  if(el&&el.dataset.a===g.a&&el.dataset.d===g.d)el=null;
+  var ok=el&&el.dataset.d===g.d?el:null;
+  if(g.over!==ok){if(g.over)g.over.classList.remove("over");if(ok)ok.classList.add("over");g.over=ok}
+  g.wrong=el&&!ok?el:null;
+}
+/* la page défile toute seule quand on approche du haut ou du bas de l'écran */
+function dragLoop(){
+  var g=DRAG;if(!g||!g.on)return;var h=window.innerHeight,v=0;
+  if(g.cy<70)v=-Math.ceil((70-g.cy)/5);else if(g.cy>h-70)v=Math.ceil((g.cy-(h-70))/5);
+  if(v){window.scrollBy(0,v);dragMove(g.cx,g.cy)}
+  g.raf=requestAnimationFrame(dragLoop);
+}
+function dragEnd(){
+  var g=DRAG;DRAG=null;if(!g)return;clearTimeout(g.timer);if(g.raf)cancelAnimationFrame(g.raf);if(g.ghost)g.ghost.remove();
+  document.body.classList.remove("dragmode");
+  document.querySelectorAll("#app .cell.drop,#app .cell.over,#app .cell.dragging").forEach(function(c){c.classList.remove("drop","over","dragging")});
 }
 function accept(key,on){
   function done(){if(on){S.ok[key]=1;if(DEMO)demoStore.ok[key]=1}else{delete S.ok[key];if(DEMO)delete demoStore.ok[key]}render()}
@@ -1114,7 +1196,31 @@ function submitPin(){var L=S.login,a=L.pick,pin=document.getElementById("l-pin")
     L.msg=e==="pin"?"Code incorrect. Encore "+j.left+" essai(s) avant blocage.":e==="locked"?"Compte bloqué 15 minutes.":e==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":"Connexion refusée.";render()},netFail)}
 
 /* ---------- events ---------- */
+/* glisser-déposer : souris = on appuie et on tire ; doigt = appui long puis on glisse (un glissé rapide fait défiler la page) */
+document.addEventListener("pointerdown",function(ev){
+  if(DRAG||MOVING||!ev.isPrimary||ev.button!==0)return;
+  var el=ev.target.closest&&ev.target.closest('#app .cell[data-drag]');if(!el)return;
+  DRAG={el:el,a:el.dataset.a,d:el.dataset.d,id:ev.pointerId,x:ev.clientX,y:ev.clientY,cx:ev.clientX,cy:ev.clientY,touch:ev.pointerType!=="mouse",on:false,over:null,wrong:null};
+  if(DRAG.touch)DRAG.timer=setTimeout(dragStart,300);
+});
+document.addEventListener("pointermove",function(ev){
+  var g=DRAG;if(!g||ev.pointerId!==g.id)return;
+  if(!g.on){var dist=Math.abs(ev.clientX-g.x)+Math.abs(ev.clientY-g.y);
+    if(g.touch){if(dist>10)dragEnd();return}
+    if(dist<6)return;dragStart()}
+  dragMove(ev.clientX,ev.clientY);
+});
+document.addEventListener("pointerup",function(ev){
+  var g=DRAG;if(!g||ev.pointerId!==g.id)return;var on=g.on,over=g.over,wrong=g.wrong;dragEnd();
+  if(!on)return;dragAt=Date.now();
+  if(over){var b=over.dataset.a;setTimeout(function(){moveVac(g.a,b,g.d)},0)}
+  else if(wrong)toast("Dépose la vacation sur un autre agent, le même jour.");
+});
+document.addEventListener("pointercancel",function(ev){if(DRAG&&ev.pointerId===DRAG.id){if(DRAG.on)dragAt=Date.now();dragEnd()}});
+document.addEventListener("touchmove",function(ev){if(DRAG&&DRAG.on)ev.preventDefault()},{passive:false});
+document.addEventListener("contextmenu",function(ev){if(DRAG)ev.preventDefault()});
 document.addEventListener("click",function(ev){
+  if(Date.now()-dragAt<500&&ev.target.closest("#app"))return;
   var el=ev.target.closest("[data-act]");if(!el)return;var a=el.dataset.act;
   if(a==="bg"){if(ev.target===el)closeEditor()}
   else if(a==="edit")openEditor(el.dataset.a,el.dataset.d);
@@ -1152,7 +1258,7 @@ document.addEventListener("input",function(ev){if(!readFill(ev.target)&&!readNee
 document.addEventListener("change",function(ev){var fd=ev.target.dataset;if(S.fill&&fd&&(fd.fm||fd.fh)){readFill(ev.target);saveCibles();return}if(readField(ev.target)&&/^f-(s|e)$/.test(ev.target.id)){var f=S.draft;document.querySelectorAll('#layer [data-act="preset"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.s===f.s&&b.dataset.e===f.e))})}});
 document.addEventListener("toggle",function(ev){var i=ev.target.id;if(i==="albox")S.alOpen=ev.target.open;else if(i==="cgbox")S.cgOpen=ev.target.open;else if(i==="prepbox")S.prepOpen=ev.target.open},true);
 document.addEventListener("submit",function(ev){ev.preventDefault();var f=ev.target.dataset.form;if(f==="team")submitTeam();else if(f==="pin")submitPin()});
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeEditor()});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){if(DRAG){if(DRAG.on)dragAt=Date.now();dragEnd();return}closeEditor()}});
 
 if(NARROW.addEventListener)NARROW.addEventListener("change",function(){if(DEMO||S.token)render()});
 if(DEMO){demoStore={cells:{},ok:{},opened:{},fills:[],cibles:{},seq:0};DEMO.shifts.forEach(function(s){demoStore.cells[s.a+"|"+s.d]=s});load()}
