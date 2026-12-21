@@ -233,6 +233,15 @@ function lateTxt(s){return"retard "+(s.rt<60?s.rt+" min":Math.floor(s.rt/60)+" h
 function paid(s,a){return a.pp&&s.k==="VAC"?s.pm/60:0}
 function counted(s,a){return s?(s.h+paid(s,a)):0}
 function span(s){var a=toMin(s.s),b=toMin(s.e);if(b<=a)b+=1440;return[a,b]}
+/* pause libre : « 1h30 », « 1:30 », « 45 min », « 90 », « 1,5 » ; un nombre seul jusqu'à 12 = des heures, au-delà = des minutes */
+function pauseIn(t){t=String(t==null?"":t).trim().toLowerCase().replace(/\s/g,"").replace(/(min|mn|m)$/,"");if(!t)return NaN;var m;
+  if((m=t.match(/^(\d{1,2})h(\d{1,2})?$/)))return+m[1]*60+(+(m[2]||0));
+  if((m=t.match(/^(\d{1,2}):(\d{2})$/)))return+m[1]*60+(+m[2]);
+  if((m=t.match(/^(\d{1,2})[.,](\d{1,2})$/)))return Math.round(parseFloat(m[1]+"."+m[2])*60);
+  if(/^\d{1,3}$/.test(t))return+t<=12?+t*60:+t;
+  return NaN}
+function pauseTxt(m){return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+("0"+m%60).slice(-2):"")}
+var BADPAUSE="Durée de pause incorrecte : écris par ex. 1h30, 45 min ou 3h.";
 /* Same rules as the database function ct.plan_set */
 function defPause(p,s,e){var a=toMin(s),b=toMin(e),over=b<=a;
   var m=p==="PREVOL"&&!over&&a>=720&&b<=1170?((a<780&&b>840)?30:0):((a<780&&(b>840||over))?60:0);
@@ -243,14 +252,15 @@ function build(a,d,f){
   if(f.k==="VAC"){
     if(!f.s||!f.e||f.s===f.e)return"Indique l'heure de début et l'heure de fin.";
     var dur=toMin(f.e)-toMin(f.s);if(dur<=0)dur+=1440;
-    o.s=f.s;o.e=f.e;o.p=f.p||null;o.pm=f.pm===""||f.pm==null?defPause(o.p,o.s,o.e):+f.pm;
+    o.s=f.s;o.e=f.e;o.p=f.p||null;if(f.pm!==""&&f.pm!=null&&isNaN(+f.pm))return BADPAUSE;o.pm=f.pm===""||f.pm==null?defPause(o.p,o.s,o.e):+f.pm;
+    if(o.pm>720)return"Pause de 12 h au plus.";
     if(o.pm>=dur)return"La pause est plus longue que la vacation.";
     if(f.arr){var rt=toMin(f.arr)-toMin(o.s);if(rt<0)rt+=1440;
       if(rt>720||rt>=dur-o.pm)return"L'heure d'arrivée ne colle pas avec la vacation.";o.rt=rt}
     o.h=Math.round((dur-o.pm-o.rt)/60*100)/100;o.hb=!!f.hb;o.rpl=!!f.rpl;
     if((o.p==="ADS"||o.p==="CAM")&&o.e==="20:30")o.p2="CDP";
   }else if(f.k==="ABS"){
-    if(f.s&&f.e&&f.s!==f.e){o.s=f.s;o.e=f.e;o.p=f.p||null;o.pm=f.pm===""||f.pm==null?defPause(o.p,o.s,o.e):+f.pm}
+    if(f.s&&f.e&&f.s!==f.e){o.s=f.s;o.e=f.e;o.p=f.p||null;o.pm=f.pm===""||f.pm==null||isNaN(+f.pm)?defPause(o.p,o.s,o.e):+f.pm}
   }else if(f.k==="CP"){if(noCp(d))o.k="OFF";else o.h=5.83}
   else if(f.k==="FOR")o.h=7;
   return o;
@@ -535,6 +545,7 @@ function openEditor(a,d){
   if(s&&s.k==="ABS"&&s.s){auto=defPause(s.p,s.s,s.e)}
   S.draft={a:a,d:d,k:s?s.k:"VAC",p:s&&(s.k==="VAC"||s.k==="ABS")?s.p:p,s:s&&s.s||"",e:s&&s.e||"",pm:s&&(s.k==="VAC"||s.k==="ABS")&&s.s&&s.pm!==auto?String(s.pm):"",rpl:!!(s&&s.rpl),arr:s&&s.rt?hm(toMin(s.s)+s.rt):"",hb:s?s.hb:false,hbTouched:!!s&&s.k==="VAC",dispo:s?s.dispo:false,prot:s?s.prot:false,note:s?s.note:""};
   if(!s||v){var pr=presets(p,d)[0];if(pr){S.draft.s=pr[0];S.draft.e=pr[1]}}
+  var pq=S.draft.pm;S.draft.pmFree=pq!==""&&["0","30","60"].indexOf(pq)<0;S.draft.pmTxt=S.draft.pmFree?pauseTxt(+pq):"";
   drawEditor();
   var f=document.querySelector("#layer .chip[aria-pressed=true]")||document.querySelector("#layer button");if(f)f.focus();
 }
@@ -544,7 +555,7 @@ function preview(){
   if(typeof o==="string")return'<div class="warn o">'+esc(o)+"</div>";
   var cells=allCells(),k=f.a+"|"+f.d,html="";
   if(o)cells[k]=o;else{delete cells[k];if(virt(k))cells[k]=virt(k)}
-  if(o&&o.k==="VAC")html+='<div class="res"><strong>'+hh(o.h)+"</strong>"+(o.pm?"Pause de "+(o.pm===60?"1 h":o.pm+" min")+" retirée":"Pas de pause retirée")+(paid(o,ag)?" · pause payée : "+hh(counted(o,ag))+" pour les limites":"")+(o.p2?" · dont 1,5 h de fermeture CDP":"")+(o.rt?" · "+lateTxt(o)+" retiré":"")+"</div>";
+  if(o&&o.k==="VAC")html+='<div class="res"><strong>'+hh(o.h)+"</strong>"+(o.pm?"Pause de "+pauseTxt(o.pm)+" retirée":"Pas de pause retirée")+(paid(o,ag)?" · pause payée : "+hh(counted(o,ag))+" pour les limites":"")+(o.p2?" · dont 1,5 h de fermeture CDP":"")+(o.rt?" · "+lateTxt(o)+" retiré":"")+"</div>";
   else if(o&&o.h)html+='<div class="res"><strong>'+hh(o.h)+"</strong></div>";
   if(f.k==="CP"&&noCp(f.d))html+='<div class="warn o">Dimanche ou jour férié : pas de CP, la case sera en repos.</div>';
   var al=computeAlerts(cells).filter(function(x){return x.dates.indexOf(f.d)>=0&&(x.a===f.a||x.type==="camrot")});
@@ -559,7 +570,8 @@ function drawEditor(){
   h+='<div class="chips">'+[["OFF","OFF","#D9D9D9"],["CP","CP","#FFF2CC"],["FOR","Formation","#FFC000"],["FERME","Fermé","#fff"],["ABS","Absent","#F4C7C3"]].map(function(o){return'<button type="button" class="chip" style="background:'+o[2]+'" aria-pressed="'+(f.k===o[0])+'" data-act="kind" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+"</div>";
   if(f.k==="VAC"){
     h+='<div><b>Horaires habituels</b><div class="chips">'+presets(f.p,f.d).map(function(x){return'<button type="button" class="chip" aria-pressed="'+(f.s===x[0]&&f.e===x[1])+'" data-act="preset" data-s="'+x[0]+'" data-e="'+x[1]+'">'+x[0]+" – "+x[1]+(x[2]?' <span class="muted small">'+x[2]+"</span>":"")+"</button>"}).join("")+"</div></div>";
-    h+='<div class="row"><label class="f">Début<input type="time" id="f-s" value="'+esc(f.s)+'"></label><label class="f">Fin<input type="time" id="f-e" value="'+esc(f.e)+'"></label><label class="f">Pause<select id="f-pm">'+[["","Automatique"],["0","Aucune"],["30","30 min"],["60","1 h"]].map(function(o){return'<option value="'+o[0]+'"'+(f.pm===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")+"</select></label></div>";
+    h+='<div class="row"><label class="f">Début<input type="time" id="f-s" value="'+esc(f.s)+'"></label><label class="f">Fin<input type="time" id="f-e" value="'+esc(f.e)+'"></label><label class="f">Pause<select id="f-pm">'+[["","Automatique"],["0","Aucune"],["30","30 min"],["60","1 h"],["free","Autre durée…"]].map(function(o){return'<option value="'+o[0]+'"'+((f.pmFree?"free":f.pm)===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")+"</select></label></div>";
+    if(f.pmFree)h+='<label class="f">Durée de la pause<input type="text" id="f-pmx" autocomplete="off" placeholder="ex. 1h30, 45 min, 3h" value="'+esc(f.pmTxt)+'"><span class="muted small">Vacation coupée en deux ou longue pause : début et fin de la journée, la pause entre les deux.</span></label>';
     h+='<label class="c"><input type="checkbox" id="f-rpl"'+(f.rpl?" checked":"")+"> Remplacement d\'un collègue</label>";
     h+='<label class="c"><input type="checkbox" id="f-hb"'+(f.hb?" checked":"")+"> En plus (hors besoin) : nuit, travaux…</label>";
     h+='<label class="f">Retard : heure d\'arrivée<input type="time" id="f-arr" value="'+esc(f.arr)+'"></label>';
@@ -577,7 +589,11 @@ function autoNight(){var f=S.draft;if(f.hbTouched||!f.s||!f.e)return;f.hb=toMin(
 function readField(el){
   var f=S.draft;if(!f)return false;
   if(el.id==="f-s"){f.s=el.value;autoNight()}else if(el.id==="f-e"){f.e=el.value;autoNight()}
-  else if(el.id==="f-pm")f.pm=el.value;else if(el.id==="f-hb"){f.hb=el.checked;f.hbTouched=true}
+  else if(el.id==="f-pm"){
+    if(el.value==="free"){if(f.pmFree)return true;var cur=build(f.a,f.d,Object.assign({},f,{k:"VAC"}));f.pmFree=true;f.pmTxt=cur&&typeof cur!=="string"?pauseTxt(cur.pm):"";f.pm=f.pmTxt?String(pauseIn(f.pmTxt)):"x";
+      drawEditor();var x=document.getElementById("f-pmx");if(x){x.focus();x.select()}return true}
+    var was=f.pmFree;f.pmFree=false;f.pmTxt="";f.pm=el.value;if(was){drawEditor();return true}}
+  else if(el.id==="f-pmx"){f.pmTxt=el.value;var pv=pauseIn(el.value);f.pm=isNaN(pv)?"x":String(pv)}else if(el.id==="f-hb"){f.hb=el.checked;f.hbTouched=true}
   else if(el.id==="f-rpl")f.rpl=el.checked;else if(el.id==="f-arr")f.arr=el.value;
   else if(el.id==="f-prot")f.prot=el.checked;else if(el.id==="f-dispo")f.dispo=el.checked;else if(el.id==="f-note")f.note=el.value;
   else return false;
@@ -592,18 +608,19 @@ function remOf(post,r){if(!r.n||!r.ec)return 0;return Math.max(0,-r.ec[post])}
 function remMonth(post){return monthDays(S.month).reduce(function(t,d){return t+remOf(post,dayCalc(d))},0)}
 function candidates(step){return shownAgents().filter(function(a){return a.active!==false&&a.fill&&a.fill.p&&a.fill.p[step]})}
 function monthHours(cells,id){return monthDays(S.month).reduce(function(t,d){var s=cells[id+"|"+d];return t+(s?s.h:0)},0)}
-/* max tapé = plafond ; case vide = libre (seulement 48 h, 6 jours, 11 h de repos). Les heures du mois d'avant servent seulement à équilibrer */
+/* max tapé = plafond ; case vide = libre (seulement 48 h, 6 jours, 11 h de repos). Rien n'est repris du mois d'avant (décidé le 21/12) :
+   à poste et rang égaux, celui qui a le moins d'heures passe en premier ; le chef de site oriente avec les min et max */
 function maxOf(id){var c=S.cibles.h||{};return c[id]!=null?+c[id]:null}
-function refOf(a){var p=+(S.prev[a.id]||0);if(p<100&&!(a.fill&&a.fill.tp))p=160;return Math.round(p*4)/4}
+var SC=160; /* échelle du score seulement, ce n'est pas une limite */
 function parseDays(t){var o={};String(t||"").split(/[^0-9]+/).forEach(function(x){if(x&&+x>=1&&+x<=31)o[+x]=1});return o}
 /* minimum d'heures à donner sur le mois, par personne (0 = aucun) */
 function hoursIn(v){var t=String(v==null?"":v).trim().replace(/\s/g,"").replace(",",".");return/^\d{1,3}(\.\d{1,2})?$/.test(t)?+t:null}
 function minOf(id){return+((S.cibles.m||{})[id]||0)}
 function fillOpts(){
-  var f=S.fill,o={use:{},h:{},ref:{},m:{},days:{}};
+  var f=S.fill,o={use:{},h:{},m:{},days:{}};
   candidates(f.step).forEach(function(a){var id=a.id;
     o.use[id]=f.use[id]!==false;
-    var v=f.h[id]!=null?hoursIn(f.h[id]):maxOf(id);o.h[id]=v;o.ref[id]=v!=null&&v>0?v:refOf(a);
+    o.h[id]=f.h[id]!=null?hoursIn(f.h[id]):maxOf(id);
     o.m[id]=f.m[id]!=null?hoursIn(f.m[id])||0:minOf(id);
     if(a.fill.tp){var t=f.j[id]!=null?f.j[id]:((S.cibles.j||{})[id]||"");o.days[id]={all:/tous/i.test(t),set:parseDays(t),txt:t}}});
   return o;
@@ -641,13 +658,13 @@ function proposeOnce(step,opts,order){
     /* trame A/B des deux SSIAP principaux : imposée, jamais l'inverse ; le trou éventuel est signalé */
     if(a.fill.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){var mp0=abMorning(monday(d));if(mp0&&(s==="07:00")!==(a.id===mp0))return null}
     var o=build(a.id,d,{k:"VAC",p:p,s:s,e:e});if(!o||typeof o==="string")return null;
-    var k=a.id+"|"+d,cap=opts.h[a.id],target=opts.ref[a.id]||refOf(a);
+    var k=a.id+"|"+d,cap=opts.h[a.id];
     /* le max est un plafond : jamais dépassé, pas de marge ; vide = libre (décidé le 21/12) */
     if(cap!=null&&(cap<=0||hours[a.id]+o.h>cap+0.01))return null;
     var before=redCache[a.id]||(redCache[a.id]=reds(a.id,own[a.id])),next=Object.assign({},own[a.id]);next[k]=o;
     var after=computeAlerts(next).filter(function(x){return x.a===a.id&&HARD[x.type]});
     if(after.some(function(x){return x.level==="r"&&before.indexOf(x.key)<0}))return null;
-    var score=(hours[a.id]+o.h)/(target||1)+(rank-1)*10,mn=opts.m[a.id]||0;
+    var score=(hours[a.id]+o.h)/SC+(rank-1)*10,mn=opts.m[a.id]||0;
     /* sous son minimum : servi en priorité, sans passer devant le rang, les repos ni la trame */
     if(hours[a.id]<mn-0.01)score-=1+(mn-hours[a.id])/mn;
     if(computeAlerts(next).some(function(x){return x.a===a.id&&x.type==="repos"&&x.dates.indexOf(d)>=0}))score+=0.4;
@@ -769,7 +786,8 @@ function proposeOnce(step,opts,order){
   lift();
   var holes=[],left=0,need=0;
   monthDays(S.month).forEach(function(d){var r=rem(d);if(!r)return;var h=r[step];if(h>1.01){holes.push({d:d,h:h});left+=h}});
-  var spread=0;ags.forEach(function(a){var t=opts.ref[a.id]||refOf(a);if(t&&opts.use[a.id]!==false)spread+=Math.pow(hours[a.id]/t-1,2)});
+  var used=ags.filter(function(a){return opts.use[a.id]!==false}),mean=used.reduce(function(t,a){return t+hours[a.id]},0)/(used.length||1),spread=0;
+  used.forEach(function(a){spread+=Math.pow((hours[a.id]-mean)/SC,2)});
   var under=[],short=0;
   ags.forEach(function(a){var m=opts.m[a.id]||0,h=hours[a.id];if(m&&h<m-0.01){under.push({a:a.id,h:h,m:m});if(opts.use[a.id]!==false)short+=m-h}});
   /* une heure sous le minimum pèse autant qu'une heure de besoin non couverte (avant : presque rien, et la version sans minimum pouvait gagner) */
@@ -780,6 +798,10 @@ function propose(step,opts){
   var days=monthDays(S.month);
   function w(d){var n=S.need[d];return n?n.ads+n.cam+n.cdp+n.ssiap+n.ptx:0}
   var orders=step==="SSIAP"?[days]:[days,days.slice().sort(function(a,b){return w(b)-w(a)||(a<b?-1:1)}),days.slice().reverse()],out=null;
+  /* d'autres points de départ (milieu de mois, week-ends d'abord, un jour sur deux) : moins de trous quand les min et max serrent */
+  if(step!=="SSIAP"){[7,14,21].forEach(function(r){orders.push(days.slice(r).concat(days.slice(0,r)))});
+    orders.push(days.filter(function(d){return dow(d)>=5}).concat(days.filter(function(d){return dow(d)<5})));
+    orders.push(days.filter(function(d,i){return i%2===0}).concat(days.filter(function(d,i){return i%2===1})))}
   orders.forEach(function(o){var p=proposeOnce(step,opts,o);if(!out||p.score<out.score-0.001)out=p});
   return out;
 }
@@ -1270,9 +1292,9 @@ document.addEventListener("click",function(ev){
   else if(a==="unfill")undoFill(+el.dataset.id,el);
   else if(a==="pdf"||a==="pdfshare")givePdf(el.dataset.w,a==="pdfshare");
   else if(a==="ok"||a==="unok")accept(el.dataset.k,a==="ok");
-  else if(a==="post"){var f=S.draft;f.k="VAC";f.p=el.dataset.p;var pr=presets(f.p,f.d)[0];if(pr){f.s=pr[0];f.e=pr[1]}f.pm="";autoNight();drawEditor()}
+  else if(a==="post"){var f=S.draft;f.k="VAC";f.p=el.dataset.p;var pr=presets(f.p,f.d)[0];if(pr){f.s=pr[0];f.e=pr[1]}f.pm="";f.pmFree=false;f.pmTxt="";autoNight();drawEditor()}
   else if(a==="kind"){var kd=S.draft,cur=get(kd.a,kd.d);kd.k=el.dataset.k;if(kd.k==="ABS"&&!(cur&&!cur.virt&&(cur.k==="VAC"||cur.k==="ABS")&&cur.s)){kd.s="";kd.e="";kd.p=null}drawEditor()}
-  else if(a==="preset"){S.draft.s=el.dataset.s;S.draft.e=el.dataset.e;S.draft.pm="";autoNight();drawEditor()}
+  else if(a==="preset"){S.draft.s=el.dataset.s;S.draft.e=el.dataset.e;S.draft.pm="";S.draft.pmFree=false;S.draft.pmTxt="";autoNight();drawEditor()}
   else if(a==="close")closeEditor();
   else if(a==="clear"){var c=S.draft;closeEditor();saveCell(c.a,c.d,null,true)}
   else if(a==="save"){var g=S.draft,o=build(g.a,g.d,g);if(typeof o==="string"){toast(o);return}el.disabled=true;
