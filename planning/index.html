@@ -100,7 +100,7 @@ label.c input{width:20px;height:20px;accent-color:var(--accent)}
 .dline .n small{display:block;font-weight:500;color:var(--muted);font-size:11px}
 .dsum{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .lv{display:flex;flex-wrap:wrap;gap:2px 10px;padding:5px 0;border-bottom:1px solid var(--line)}.lv:last-of-type{border-bottom:0}
-.lv i{font-style:normal;font-weight:700;font-size:11px;width:72px}.lv i.ok{color:var(--ok)}.lv i.wait{color:var(--warn)}.lv b{width:150px}
+.lv i{font-style:normal;font-weight:700;font-size:11px;width:72px}.lv i.ok{color:var(--ok)}.lv i.no{color:var(--red)}.lv i.wait{color:var(--warn)}.lv b{width:150px}
 .fl{display:grid;grid-template-columns:1fr 84px;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.fl small{display:block;color:var(--muted);font-size:11.5px}.fl .jd{grid-column:1/-1}.fl.mm{grid-template-columns:1fr 66px 66px}.fl.mm input[type=text]{width:100%;min-width:0}.fl.hd{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .prep h3{margin-top:10px}.prep p{margin:4px 0}
 a.app{text-decoration:none;color:var(--accent);font-weight:600;display:inline-flex;align-items:center}
@@ -543,6 +543,10 @@ function tags(a){var f=a.fill||{},t=[];
   if(f.tp)t.push("Temps partiel");if(a.pp)t.push("Pause payée");if(f.long&&f.p&&f.p.CDP)t.push("Journée longue CDP");if(f.alterne&&f.p&&f.p.SSIAP)t.push("Rotation SSIAP");
   DAYK.forEach(function(k){var l=f[k[0]];if(l&&l.length&&(!k[3]||(f.p&&f.p[k[3]])))t.push(DAYSHORT[k[0]]+" : "+daysTxt(l))});
   return t}
+function devTxt(ua){if(!ua)return"appareil inconnu";
+  var o=/Android/.test(ua)?"Android":/iPhone|iPad/.test(ua)?"iPhone/iPad":/Windows/.test(ua)?"Windows":/Mac OS/.test(ua)?"Mac":/Linux/.test(ua)?"Linux":"autre";
+  var b=/Edg\//.test(ua)?"Edge":/SamsungBrowser/.test(ua)?"Samsung Internet":/Firefox\//.test(ua)?"Firefox":/CriOS|Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"";
+  var m=ua.match(/Android [\d.]+; ([^;)]+)/);return o+(m&&m[1]&&m[1]!=="K"?" ("+m[1]+")":"")+(b?" · "+b:"")}
 function loadTeam(){
   if(S.teamLoading)return;S.teamLoading=true;
   if(DEMO){S.teamData={agents:S.agents.map(function(a,i){return{id:a.id,n:a.n,name:a.n,ordre:i+1,pp:!!a.pp,active:a.active!==false,fill:a.fill||{}}}),others:[],log:S.demoLog||[]};S.teamLoading=false;return}
@@ -565,6 +569,8 @@ function teamView(){
       '<div class="pchips">'+(ps.length?ps.map(function(k){return'<span class="pc" style="'+postStyle(k)+'">'+PNAME[k]+" <i>"+LVSHORT[f.p[k]]+"</i></span>"}).join(""):'<span class="muted small">Aucun poste : jamais posé par « Remplir le mois »</span>')+tags(a).map(function(t){return'<span class="tg">'+esc(t)+"</span>"}).join("")+"</div>"+
       '<div class="ed"><button type="button" class="btn sm" data-act="team-edit" data-id="'+esc(a.id)+'">Modifier</button></div></div>'}).join("")+"</div>";
   if(T.others&&T.others.length)h+='<div class="dsum"><b>Dans CongésTeam, pas encore dans le planning</b>'+T.others.map(function(o){return'<div class="row between lv"><span>'+esc(o.name)+(o.active===false?' <span class="muted small">(inactif)</span>':"")+'</span><button type="button" class="btn sm" data-act="team-add" data-id="'+esc(o.id)+'">Ajouter au planning</button></div>'}).join("")+"</div>";
+  h+='<details class="box"><summary>Connexions récentes (CongésTeam et planning)</summary><p class="muted small">Les 40 dernières, gardées 90 jours. Une connexion que tu ne reconnais pas : change ton code.</p>'+(T.logins&&T.logins.length?T.logins.map(function(l){var d=new Date(l.at);
+      return'<div class="lv"><i class="'+(l.ok?"ok":"no")+'">'+("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+"</i><b>"+esc(l.agent||"?")+"</b><span>"+(l.ok?"":'<b style="color:var(--red)">code faux</b> · ')+esc(devTxt(l.ua))+(l.ip?' <span class="muted">· '+esc(l.ip)+"</span>":"")+"</span></div>"}).join(""):'<p class="muted">Aucune connexion enregistrée pour l\'instant.</p>')+"</details>";
   h+='<details class="box"><summary>Derniers changements</summary>'+(T.log&&T.log.length?T.log.map(function(l){var d=new Date(l.at);
       return'<div class="lv"><i class="ok">'+("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+"</i><b>"+esc(l.agent||"Équipe")+"</b><span>"+esc(logTxt(l))+(l.by?' <span class="muted">· par '+esc(l.by)+"</span>":"")+"</span></div>"}).join(""):'<p class="muted">Aucun changement pour l\'instant.</p>')+"</details>";
   return h;
