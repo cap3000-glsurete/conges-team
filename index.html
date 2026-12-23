@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
 <meta name="theme-color" content="#0b5d7a">
@@ -122,7 +123,7 @@ textarea{min-height:64px;resize:vertical}
 <script src="version.js"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
 <script>
 "use strict";
 /* Public project address and publishable key: safe to ship, every call is checked by the database. */
@@ -215,7 +216,7 @@ function checkRange(ag,from,to,except){var bad=[],n=diff(from,to)+1;for(var i=0;
 function toast(m){var t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display="none"},4200)}
 
 /* ---------- Server ---------- */
-var ERR={owner_only:"Seul le propriétaire de l'appli peut modifier un responsable ou son propre compte.",cfg:"Réglages refusés (trop longs ou incorrects).",hours:"Heures par semaine invalides (entre 1 et 48).",half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
+var ERR={trop:"Trop de demandes d'un coup. Attends un peu ou parle à ton responsable.",owner_only:"Seul le propriétaire de l'appli peut modifier un responsable ou son propre compte.",cfg:"Réglages refusés (trop longs ou incorrects).",hours:"Heures par semaine invalides (entre 1 et 48).",half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
 if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.innerHTML=""}}
 function call(fn,args){args=args||{};args.p_token=S.token;

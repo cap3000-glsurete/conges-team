@@ -1,13 +1,12 @@
 {
-  "version": "2.4.4",
+  "version": "2.4.5",
   "date": "2026-12-23",
   "nouveautes": [
+    "Sécurité : les outils PDF et Excel sont maintenant hébergés dans l'appli (versions corrigées), plus rien n'est chargé depuis un site extérieur.",
+    "Sécurité : l'appli refuse d'envoyer des données ailleurs que vers son propre serveur (protection du navigateur).",
+    "Anti-abus : nombre de demandes, d'échanges et de lectures par l'IA limité par jour.",
     "Sécurité : l'outil qui lit les fichiers Excel passe à la version corrigée 0.20.3 (failles connues de l'ancienne version fermées).",
     "Sécurité : seul le propriétaire de l'appli peut nommer, modifier, bloquer ou réinitialiser un responsable ; son propre compte n'est modifiable par personne d'autre.",
-    "Sécurité : toute connexion s'arrête après 15 min sans utilisation, sur tous les appareils et pour tout le monde (vérifié par le serveur).",
-    "Code oublié : le responsable donne un code provisoire à 6 chiffres, valable 6 h et une seule fois ; l'agent choisit ensuite son code.",
-    "Après 5 codes faux, seul l'appareil utilisé est bloqué : un pirate ne peut plus bloquer le compte de quelqu'un d'autre.",
-    "Import des besoins par l'IA : un seul bouton pour capture, PDF, Excel, CSV ou texte.",
-    "Sécurité : un inconnu ne peut plus bloquer la connexion de toute l'équipe en tapant de faux codes d'équipe ; les fichiers Excel sont lus à l'écart de l'appli."
+    "Sécurité : toute connexion s'arrête après 15 min sans utilisation, sur tous les appareils et pour tout le monde (vérifié par le serveur)."
   ]
 }

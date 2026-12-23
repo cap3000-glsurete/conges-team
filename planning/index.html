@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
 <meta name="claude:search" content="Grille de planning mensuel d'une équipe de sûreté : vacations par agent et par semaine, besoins couverts, alertes et récapitulatif des heures. On clique une case pour saisir une vacation.">
@@ -1018,7 +1019,7 @@ document.addEventListener("paste",function(ev){
 
 /* ---------- Import des besoins par l'IA (capture, PDF ou texte du mail) ----------
    L'IA lit seulement ; l'appli recale les jours et remplit le tableau ; rien n'est enregistré avant « Enregistrer les besoins ». */
-var IA_ERR={cle:"La clé de l'IA n'est pas réglée sur le serveur.",credit:"Crédit de l'IA épuisé ou plafond du mois atteint (Console Claude).",occupe:"L'IA est surchargée : réessaie dans une minute.",
+var IA_ERR={quota:"Limite de 40 lectures par jour atteinte (protection du crédit). Réessaie demain.",forbidden:"Réservé aux responsables.",cle:"La clé de l'IA n'est pas réglée sur le serveur.",credit:"Crédit de l'IA épuisé ou plafond du mois atteint (Console Claude).",occupe:"L'IA est surchargée : réessaie dans une minute.",
   taille:"Fichier trop lourd (8 Mo au plus).",format:"Ce type de fichier n'est pas lu (Word, par exemple). Fais une capture ou copie le texte dans la zone.",vide:"Choisis un fichier ou colle le texte du mail.",ia:"L'IA n'a pas pu lire le document. Réessaie, ou avec une capture plus nette.",serveur:"Serveur injoignable : réessaie."};
 var JOURS=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
 function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
@@ -1228,7 +1229,7 @@ function undoFill(id,btn){
 }
 
 /* ---------- PDF: one sheet per agent, and the team planning ---------- */
-var PDF_SRC="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",pdfLoading=null;
+var PDF_SRC="../jspdf.umd.min.js",pdfLoading=null;
 function pdfLib(){
   if(window.jspdf)return Promise.resolve(true);
   return pdfLoading||(pdfLoading=new Promise(function(res){var s=document.createElement("script");s.src=PDF_SRC;

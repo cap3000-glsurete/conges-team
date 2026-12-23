@@ -105,8 +105,9 @@ Deno.serve(async (req) => {
 
   // seul un responsable connecté peut lancer une lecture
   try {
-    const t = await rpc("ct_plan_team", { p_token: String(body.token ?? "") });
-    if (!t || t.error) return out({ error: t?.error === "forbidden" ? "forbidden" : "session" });
+    // Responsable connecté + plafond de 40 lectures par 24 h (protège le crédit de la Console)
+    const t = await rpc("ct_ia_quota", { p_token: String(body.token ?? "") });
+    if (!t || t.error) return out({ error: t?.error === "forbidden" ? "forbidden" : t?.error === "quota" ? "quota" : "session" });
   } catch (_) { return out({ error: "serveur" }); }
 
   const key = Deno.env.get("ANTHROPIC_API_KEY");
