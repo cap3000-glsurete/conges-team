@@ -1121,6 +1121,7 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
   if(have.ads&&!have.prevol&&!week)iaPrevol(days.filter(function(d){return set[d]}));
   ia.sum=(week?"Semaine type (sans dates) appliquée à tout le mois de "+monthName(S.month)+".":adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
+  var tm=ndTotals();ia.sum+=" Total du mois : "+keys.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")+" "+num(tm[k])+" h"}).join(", ")+".";
   drawNeeds()}
 /* Le prévol est compris dans les heures ADS et la fiche de la direction ne le détaille pas :
    on reprend le prévol du mois précédent enregistré, jour de semaine pour jour de semaine. */
