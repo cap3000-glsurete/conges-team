@@ -1236,6 +1236,7 @@ function dec2(h){return txt(h.toLocaleString("fr-FR",{minimumFractionDigits:2,ma
 function dfull(d){return d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4)}
 function rgb(hex){return[1,3,5].map(function(i){return parseInt(hex.slice(i,i+2),16)})}
 function box(doc,x,y,w,h,fill){if(fill){var c=rgb(fill);doc.setFillColor(c[0],c[1],c[2]);doc.rect(x,y,w,h,"FD")}else doc.rect(x,y,w,h)}
+function editTime(){var n=new Date();return String(n.getHours()).padStart(2,"0")+"h"+String(n.getMinutes()).padStart(2,"0")}
 function fileName(who){return"Planning_"+monthName(S.month).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase()+"_"+S.month.slice(0,4)+"_"+who.replace(/[^A-Za-z0-9À-ɏ-]+/g,"_")+".pdf"}
 function isRest(s){return s?(s.k==="OFF"||s.k==="FERME"):S.opened}
 function profile(s){
@@ -1281,7 +1282,7 @@ function drawFiche(doc,ag){
   if(f.obs.length){doc.setFont("helvetica","normal");doc.setFontSize(8);var lines=doc.splitTextToSize(txt("Observations : "+f.obs.join("  |  ")),total),max=Math.max(1,Math.floor((285-y-4)/3.6));
     if(lines.length>max){lines=lines.slice(0,max);lines[max-1]=lines[max-1].slice(0,-3)+"..."}
     y+=4.5;doc.text(lines,x,y)}
-  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today()),x,290);
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today())+" à "+editTime(),x,290);
 }
 function cellPaint(s){
   if(!s)return S.opened?["#D9D9D9","Repos",""]:[null,"",""];
@@ -1299,7 +1300,7 @@ function drawTeam(doc){
   var ags=shownAgents(),ws=weeks(S.month),x0=7,wa=34,wd=50,wt=22,HH=6,GAP=3,H=Math.min(5.2,(278/3-HH-GAP)/Math.max(ags.length,1));
   function title(n){
     doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(txt("PLANNING GL CAP 3000 - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x0,9);
-    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today())+" · page "+n+" / "+teamPages(),x0+406,9,{align:"right"});
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today())+" à "+editTime()+" · page "+n+" / "+teamPages(),x0+406,9,{align:"right"});
   }
   var y=0;
   ws.forEach(function(w,n){
