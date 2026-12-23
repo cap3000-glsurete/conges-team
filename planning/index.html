@@ -1028,6 +1028,10 @@ function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
     if(ia.warn.length)h+='<div class="warn o" style="margin-top:6px">'+ia.warn.map(function(w){return"• "+esc(w)}).join("<br>")+"</div>";
     h+='<p class="small muted">Les cases changées sont en jaune. Vérifie, corrige si besoin, puis « Enregistrer les besoins » en bas. Rien n\'est enregistré avant.</p><div class="row"><button type="button" class="btn sm" data-act="ia-undo">Annuler l\'import</button><button type="button" class="btn sm" data-act="ia-open">Importer un autre document</button></div>';
     return h+"</div>"}
+  if(ia.stage==="map"){h+='<b>Quel poste ?</b><p class="small muted">La commande emploie un nom de poste que l\'appli ne connaît pas. Choisis à quoi il correspond.</p>';
+    ia.names.forEach(function(nm,i){h+='<label class="f">« '+esc(nm)+' »<select data-iamap="'+i+'"><option value="">Ne pas reprendre</option>'+NK.map(function(k,x){return'<option value="'+k+'"'+(ia.map[i]===k?" selected":"")+">"+esc(NL[x].replace(/^dont /,""))+"</option>"}).join("")+"</select></label>"});
+    if(ia.msg)h+='<div class="warn r" style="margin:6px 0">'+esc(ia.msg)+"</div>";
+    return h+'<div class="row"><button type="button" class="btn pri" data-act="ia-map">Appliquer</button><button type="button" class="btn sm" data-act="ia-close">Fermer l\'import</button></div></div>'}
   var busy=ia.stage==="busy";
   h+='<b>Importer avec l\'IA</b><p class="small muted">N\'importe quel fichier de la commande (capture, photo, PDF, Excel…), ou le texte collé. L\'IA recopie les heures par jour et par poste ; tu vérifies avant d\'enregistrer.</p>';
   h+='<label class="f">Fichier : capture, photo, PDF, Excel, CSV ou texte<input type="file" id="ia-file"'+(busy?" disabled":"")+'></label>'+(ia.file?'<div class="small">Choisi : '+esc(ia.file.name)+"</div>":"");
@@ -1073,18 +1077,29 @@ function iaFile(f){var e=iaExt(f),t=f.type||"";
   if(/^(csv|tsv|txt|eml|html?|md|json)$/.test(e)||/^text\//.test(t))return iaText(f).then(function(x){return{text:("Fichier « "+f.name+" » :\n"+x.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,"").replace(/<br\s*\/?>|<\/(p|div|tr)>/gi,"\n").replace(/<\/t[dh]>/gi,";").replace(/<[^>]+>/g,"")).slice(0,60000)}});
   return Promise.reject(new Error("format"))}
 function iaVal(v){return v==null||isNaN(+v)?0:+v}
+function iaUnknown(res){var seen=[];(res.lignes||[]).forEach(function(r){(r.autres||[]).forEach(function(a){if(seen.indexOf(a.nom)<0)seen.push(a.nom)})});return seen}
+function iaMap(){var ia=S.nd.ia,res=ia.res,chosen={};
+  ia.names.forEach(function(nm,i){if(ia.map[i])chosen[nm]=ia.map[i]});
+  if(!Object.keys(chosen).length){ia.msg="Choisis au moins un poste.";drawNeeds();return}
+  (res.lignes||[]).forEach(function(r){(r.autres||[]).forEach(function(a){var k=chosen[a.nom];if(k)r[k]=iaVal(r[k])+iaVal(a.heures)})});
+  res.colonnes=(res.colonnes||[]).filter(function(c){return c.poste!=="inconnu"||!chosen[c.nom]});
+  Object.keys(chosen).forEach(function(nm){res.colonnes.push({nom:nm,poste:chosen[nm]})});
+  res.totaux_document={};iaApply(res)}
 function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={},before=JSON.parse(JSON.stringify(nd.rows));
   var cols=(res.colonnes||[]),have={};cols.forEach(function(c){if(NK.indexOf(c.poste)>=0)have[c.poste]=true});
+  NK.forEach(function(k){if((res.lignes||[]).some(function(r){return r[k]!=null}))have[k]=true});
   var unk=cols.filter(function(c){return c.poste==="inconnu"}).map(function(c){return"« "+c.nom+" »"});
   if(unk.length)warn.push("Poste inconnu sur ce site, ignoré : "+unk.join(", ")+".");
   var keys=NK.filter(function(k){return have[k]}),miss=NK.filter(function(k){return!have[k]&&!(k==="prevol"&&have.ads)});
-  if(!keys.length){ia.stage="pick";ia.msg="Aucune colonne de poste reconnue dans le document.";drawNeeds();return}
+  if(!keys.length){var names=iaUnknown(res);
+    if(names.length){ia.stage="map";ia.res=res;ia.names=names;ia.map={};ia.msg="";drawNeeds();return}
+    ia.stage="pick";ia.msg="L'IA n'a trouvé aucune heure dans ce document.";drawNeeds();return}
   if(miss.length)warn.push("Pas dans le document, laissé tel quel : "+miss.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")}).join(", ")+".");
   var rows=(res.lignes||[]).filter(function(r){return JOURS.indexOf(r.jour)>=0}),src=res.mois_document||(rows.filter(function(r){return r.date})[0]||{date:""}).date.slice(0,7);
   /* contrôle des totaux écrits sur la fiche */
   var tot=res.totaux_document||{};keys.forEach(function(k){if(tot[k]==null)return;var s2=rows.reduce(function(a,r){return a+iaVal(r[k])},0);
     if(Math.abs(s2-tot[k])>0.3)warn.push(NL[NK.indexOf(k)]+" : la fiche annonce "+num(tot[k])+" h, les lignes lues font "+num(s2)+" h (écart "+num(Math.abs(s2-tot[k]))+" h). Une ligne est peut-être mal lue ou mal comptée sur la fiche.")});
-  var adapt=ia.adapt&&src&&src!==S.month,set={};
+  var week=!src&&rows.length>0,adapt=week||(ia.adapt&&src&&src!==S.month),set={};
   if(!adapt){rows.forEach(function(r){if(r.date&&r.date.slice(0,7)===S.month)set[r.date]=r});
     if(!Object.keys(set).length){ia.stage="pick";ia.msg="Le document ne contient pas de jour de "+monthName(S.month)+". Coche « caler sur "+monthName(S.month)+" » pour l'adapter.";drawNeeds();return}}
   else{var by={};rows.forEach(function(r){var tot2=keys.reduce(function(a,k){return a+iaVal(r[k])},0);if(tot2<=0){warn.push("Jour fermé non recopié : "+(r.date?dshort(r.date)+" "+r.date.slice(8,10)+"/"+r.date.slice(5,7):r.jour)+".");return}(by[r.jour]=by[r.jour]||[]).push(r)});
@@ -1102,7 +1117,7 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   (res.remarques||[]).slice(0,6).forEach(function(x){warn.push("L'IA signale : "+x)});
   nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
   if(have.ads&&!have.prevol)iaPrevol(days.filter(function(d){return set[d]}));
-  ia.sum=(adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
+  ia.sum=(week?"Semaine type (sans dates) appliquée à tout le mois de "+monthName(S.month)+".":adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
   drawNeeds()}
 /* Le prévol est compris dans les heures ADS et la fiche de la direction ne le détaille pas :
    on reprend le prévol du mois précédent enregistré, jour de semaine pour jour de semaine. */
@@ -1121,11 +1136,13 @@ function iaAct(a){var nd=S.nd;if(!nd)return false;
   if(a==="ia-open"){nd.ia={stage:"pick",file:null,text:"",adapt:true,msg:"",warn:[]};drawNeeds();return true}
   if(a==="ia-close"){nd.ia=null;drawNeeds();return true}
   if(a==="ia-run"){iaRun();return true}
+  if(a==="ia-map"){iaMap();return true}
   if(a==="ia-undo"){if(nd.ia&&nd.ia.backup)nd.rows=nd.ia.backup;nd.chg={};nd.ia=null;drawNeeds();toast("Import annulé.");return true}
   return false}
 document.addEventListener("change",function(ev){var t=ev.target;if(!S.nd||!S.nd.ia||!t)return;
   if(t.id==="ia-file"){S.nd.ia.file=t.files&&t.files[0]||null;S.nd.ia.msg="";drawNeeds()}
-  else if(t.id==="ia-adapt")S.nd.ia.adapt=t.checked});
+  else if(t.id==="ia-adapt")S.nd.ia.adapt=t.checked;
+  else if(t.getAttribute&&t.getAttribute("data-iamap")!==null)S.nd.ia.map[t.getAttribute("data-iamap")]=t.value});
 document.addEventListener("input",function(ev){var t=ev.target;if(S.nd&&S.nd.ia&&t&&t.id==="ia-text")S.nd.ia.text=t.value});
 function openFill(){
   var first=STEPS.filter(function(s){return remMonth(s[0])>1&&!S.fills.some(function(f){return f.step===s[0]})})[0];

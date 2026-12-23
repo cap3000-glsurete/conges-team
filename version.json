@@ -1,12 +1,12 @@
 {
-  "version": "2.4.5",
+  "version": "2.4.6",
   "date": "2026-12-23",
   "nouveautes": [
+    "Import par l'IA : accepte aussi une commande en semaine type (effectif et horaires, sans dates). Si un nom de poste est inconnu, l'appli demande à quoi il correspond.",
     "Sécurité : les outils PDF et Excel sont maintenant hébergés dans l'appli (versions corrigées), plus rien n'est chargé depuis un site extérieur.",
     "Sécurité : l'appli refuse d'envoyer des données ailleurs que vers son propre serveur (protection du navigateur).",
     "Anti-abus : nombre de demandes, d'échanges et de lectures par l'IA limité par jour.",
     "Sécurité : l'outil qui lit les fichiers Excel passe à la version corrigée 0.20.3 (failles connues de l'ancienne version fermées).",
-    "Sécurité : seul le propriétaire de l'appli peut nommer, modifier, bloquer ou réinitialiser un responsable ; son propre compte n'est modifiable par personne d'autre.",
-    "Sécurité : toute connexion s'arrête après 15 min sans utilisation, sur tous les appareils et pour tout le monde (vérifié par le serveur)."
+    "Sécurité : seul le propriétaire de l'appli peut nommer, modifier, bloquer ou réinitialiser un responsable ; son propre compte n'est modifiable par personne d'autre."
   ]
 }

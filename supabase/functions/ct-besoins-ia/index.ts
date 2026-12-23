@@ -88,9 +88,14 @@ const TOOL = {
   },
 };
 
-const PROMPT = `Tu lis une fiche de besoins d'un site de sécurité : un tableau avec, pour chaque jour, des heures par poste.
-Recopie les chiffres EXACTEMENT comme ils sont écrits, sans rien calculer, arrondir ni deviner.
-Correspondance des colonnes : ADS / agent de sécurité → ads ; caméra / vidéo / PC → cam ; chef de poste / CDP → cdp ;
+const PROMPT = `Tu lis la commande d'un client à une société de sécurité. Le but : les heures de prestation par jour et par poste.
+Toutes les formes sont possibles : tableau d'heures par poste, ou liste « jour, effectif, début, fin, pause, heures nettes », ou phrase dans un mail.
+Quand les heures sont écrites, recopie-les EXACTEMENT, sans calculer, arrondir ni deviner.
+Quand le document donne un effectif et des horaires : heures du jour = effectif × heures nettes écrites (à défaut : fin moins début moins pause).
+S'il y a plusieurs vacations le même jour, additionne-les sur une seule ligne. Dis dans remarques ce que tu as calculé, et comment la pause est comptée.
+Semaine type (jours sans date) : une ligne par jour de la semaine, date = null, mois_document = null. N'ajoute pas les jours absents du document.
+Remplis toujours « colonnes » avec chaque poste dont tu donnes des heures (nom = le mot du document, par exemple « APS »).
+Correspondance des postes : ADS / APS / agent de sécurité / agent de prévention et de sécurité → ads ; caméra / vidéo / PC → cam ; chef de poste / CDP → cdp ;
 pointeau / point / ronde → ptx ; SSIAP → ssiap ; prévol / prévention vol → prevol ; tout autre poste → inconnu.
 Case vide → null (pas 0). Une virgule est un séparateur décimal (13,25 = 13.25).
 Si l'image est coupée en plusieurs morceaux qui se chevauchent, ne compte chaque jour qu'une fois.
