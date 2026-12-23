@@ -1,7 +1,8 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "date": "2026-12-23",
   "nouveautes": [
+    "Mise à jour automatique : sur l'écran de connexion (par exemple après la déconnexion de 15 minutes), l'appli se recharge seule dans la nouvelle version ; connecté, un bandeau vert la propose",
     "Administration réservée au propriétaire : journal d'activité (30 jours), Tout déconnecter, code d'équipe, sauvegarde",
     "Alertes sur ton téléphone : nouvel appareil, compte bloqué, actions sensibles d'un autre responsable",
     "Blocage progressif après 5 codes faux : 15 min, puis 1 h, puis 24 h",

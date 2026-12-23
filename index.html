@@ -233,7 +233,7 @@ function load(){
   },function(){S.neterr=true;render()});
 }
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t)store("ct_tok",t,!keep)}
-function doLogout(silent){
+function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
   setToken(null);S.ready=false;S.sheet=null;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};

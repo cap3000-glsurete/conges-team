@@ -1378,7 +1378,7 @@ function accept(key,on){
 /* ---------- session (shared with CongésTeam) ---------- */
 function store(k,v,ses){try{var s=ses?sessionStorage:localStorage;if(v===undefined)return s.getItem(k);if(v===null)s.removeItem(k);else s.setItem(k,v)}catch(e){return null}}
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t)store("ct_tok",t,!keep)}
-function logout(msg){setToken(null);closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
+function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
 function startLogin(){render();if(!S.team)return;
   rpc("ct_team",{p_team:S.team}).then(function(j){if(j&&j.agents){S.login.agents=j.agents;S.login.step="names"}else{S.team=null;store("ct_team",null)}render()},
     function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render()})}

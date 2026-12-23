@@ -10,7 +10,11 @@
     b.textContent="Nouvelle version disponible : touche ici pour l'avoir";
     b.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1d7a4c;color:#fff;border:0;border-radius:10px;padding:12px 16px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;max-width:92vw";
     b.onclick=function(){location.reload()};document.body.appendChild(b)}
+  /* personne connectée : bandeau (rien n'est perdu sans son accord) ; écran de connexion : rechargement direct, sans rien demander */
+  function loggedOut(){try{return typeof S!=="undefined"&&S&&!S.token}catch(e){return false}}
+  function check(){if(!cur)return;get().then(function(v){if(v&&v.version+"|"+v.date!==cur){var typing=document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName);if(loggedOut()&&!typing)location.reload();else banner()}})}
+  window.appVersionCheck=check;
   get().then(function(v){if(v){cur=v.version+"|"+v.date;show(v)}});
-  setInterval(function(){if(document.hidden||!cur)return;get().then(function(v){if(v&&v.version+"|"+v.date!==cur)banner()})},5*60*1000);
-  document.addEventListener("visibilitychange",function(){if(!document.hidden&&cur)get().then(function(v){if(v&&v.version+"|"+v.date!==cur)banner()})});
+  setInterval(function(){if(!document.hidden)check()},5*60*1000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)check()});
 })();
