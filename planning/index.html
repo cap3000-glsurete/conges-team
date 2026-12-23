@@ -979,6 +979,7 @@ function drawNeeds(){
   var h='<div class="overlay" data-act="bg"><div class="panel" style="width:min(760px,100%)" role="dialog" aria-modal="true" aria-label="Besoins du mois">';
   h+='<div class="row between"><h2>Besoins de '+monthName(S.month)+'</h2><div class="row"><button type="button" class="btn sm pri" data-act="ia-open">Importer avec l\'IA</button><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>';
   h+=iaHtml();
+  h+='<div class="row" style="margin:6px 0"><button type="button" class="btn sm" data-act="ia-clear">Vider le tableau</button>'+(nd.cleared?'<button type="button" class="btn sm" data-act="ia-unclear">Annuler le vidage</button><span class="small muted">Tableau vidé. Rien n\'est enregistré tant que tu n\'as pas validé en bas.</span>':"")+'</div>';
   h+='<p class="muted small">Chiffres de la fiche de la direction, en heures. Tu peux corriger une case, ou copier un tableau depuis Excel et le coller dans la première case. Un jour férié fermé = tout à zéro. Rien n\'est pris en compte tant que tu n\'as pas enregistré.</p>';
   h+='<div class="scroll"><table class="stat"><thead><tr><th>Jour</th>'+NL.map(function(l){return"<th>"+l+"</th>"}).join("")+"</tr></thead><tbody>";
   days.forEach(function(d){
@@ -1037,6 +1038,7 @@ function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
   h+='<label class="f">Fichier : capture, photo, PDF, Excel, CSV ou texte<input type="file" id="ia-file"'+(busy?" disabled":"")+'></label>'+(ia.file?'<div class="small">Choisi : '+esc(ia.file.name)+"</div>":"");
   h+='<label class="f">ou texte du mail<textarea id="ia-text" rows="3" style="width:100%"'+(busy?" disabled":"")+' placeholder="Colle ici le tableau copié depuis le mail">'+esc(ia.text||"")+"</textarea></label>";
   h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-adapt"'+(ia.adapt?" checked":"")+(busy?" disabled":"")+'><span class="small">Si le tableau est d\'un autre mois, le caler sur '+monthName(S.month)+' : les lundis sur les lundis, les mardis sur les mardis… (les jours exceptionnels ne sont pas recopiés)</span></label>';
+  h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-replace"'+(ia.replace?" checked":"")+(busy?" disabled":"")+'><span class="small">Remplacer tout le tableau : les cases qui ne sont pas dans le document sont vidées</span></label>';
   if(ia.msg)h+='<div class="warn r" style="margin:6px 0">'+esc(ia.msg)+"</div>";
   h+='<div class="row"><button type="button" class="btn pri" data-act="ia-run"'+(busy?" disabled":"")+">"+(busy?"Lecture en cours… (20 à 60 s)":"Lire avec l'IA")+'</button><button type="button" class="btn sm" data-act="ia-close"'+(busy?" disabled":"")+">Fermer l'import</button></div>";
   return h+"</div>"}
@@ -1094,7 +1096,7 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   if(!keys.length){var names=iaUnknown(res);
     if(names.length){ia.stage="map";ia.res=res;ia.names=names;ia.map={};ia.msg="";drawNeeds();return}
     ia.stage="pick";ia.msg="L'IA n'a trouvé aucune heure dans ce document.";drawNeeds();return}
-  if(miss.length)warn.push("Pas dans le document, laissé tel quel : "+miss.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")}).join(", ")+".");
+  if(miss.length)warn.push("Pas dans le document, "+(ia.replace?"vidé":"laissé tel quel")+" : "+miss.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")}).join(", ")+".");
   var rows=(res.lignes||[]).filter(function(r){return JOURS.indexOf(r.jour)>=0}),src=res.mois_document||(rows.filter(function(r){return r.date})[0]||{date:""}).date.slice(0,7);
   /* contrôle des totaux écrits sur la fiche */
   var tot=res.totaux_document||{};keys.forEach(function(k){if(tot[k]==null)return;var s2=rows.reduce(function(a,r){return a+iaVal(r[k])},0);
@@ -1110,13 +1112,14 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
       L.forEach(function(r){if(keys.map(function(k){return iaVal(r[k])}).join("|")!==best)exc.push(j+" "+(r.date?r.date.slice(8,10)+"/"+r.date.slice(5,7):"")+(r.note?" ("+r.note+")":""))})});
     if(exc.length)warn.push("Jours exceptionnels, non recopiés : "+exc.join(", ")+".");
     days.forEach(function(d){var r=ref[JOURS[dow(d)]];if(r)set[d]=r});
-    var noDay=JOURS.filter(function(j){return!ref[j]});if(noDay.length)warn.push("Aucun modèle dans le document pour : "+noDay.join(", ")+" (laissé tel quel).")}
+    var noDay=JOURS.filter(function(j){return!ref[j]});if(noDay.length)warn.push("Aucun modèle dans le document pour : "+noDay.join(", ")+(ia.replace?" (vidé).":" (laissé tel quel)."))}
+  if(ia.replace)days.forEach(function(d){NK.forEach(function(k){if(set[d]&&keys.indexOf(k)>=0)return;if(nd.rows[d][k]!==""){nd.rows[d][k]="";chg[d+"|"+k]=true}})});
   var n=0;days.forEach(function(d){var r=set[d];if(!r)return;n++;
     keys.forEach(function(k){var v=r[k]==null?"":String(r[k]).replace(".",",");if(nd.rows[d][k]!==v){nd.rows[d][k]=v;chg[d+"|"+k]=true}})});
   var hol=days.filter(function(d){return set[d]&&holiday(d)});if(hol.length)warn.push("Jour férié : "+hol.map(dshort).join(", ")+". Vérifie s'il est ouvert ou fermé.");
   (res.remarques||[]).slice(0,6).forEach(function(x){warn.push("L'IA signale : "+x)});
   nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
-  if(have.ads&&!have.prevol)iaPrevol(days.filter(function(d){return set[d]}));
+  if(have.ads&&!have.prevol&&!week)iaPrevol(days.filter(function(d){return set[d]}));
   ia.sum=(week?"Semaine type (sans dates) appliquée à tout le mois de "+monthName(S.month)+".":adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
   drawNeeds()}
 /* Le prévol est compris dans les heures ADS et la fiche de la direction ne le détaille pas :
@@ -1133,15 +1136,18 @@ function iaPrevol(days){var pm=prevMonth(S.month),nd=S.nd;
     nd.ia.warn.unshift("Prévol (compris dans les ADS) repris de "+monthName(pm)+" : "+(txt.length?txt.join(", "):"aucun")+"."+(trop.length?" Pas mis le "+trop.join(", ")+" : plus grand que les ADS.":""));
     drawNeeds()})}
 function iaAct(a){var nd=S.nd;if(!nd)return false;
-  if(a==="ia-open"){nd.ia={stage:"pick",file:null,text:"",adapt:true,msg:"",warn:[]};drawNeeds();return true}
+  if(a==="ia-open"){nd.ia={stage:"pick",file:null,text:"",adapt:true,replace:true,msg:"",warn:[]};drawNeeds();return true}
   if(a==="ia-close"){nd.ia=null;drawNeeds();return true}
   if(a==="ia-run"){iaRun();return true}
   if(a==="ia-map"){iaMap();return true}
+  if(a==="ia-clear"){if(!nd.cleared)nd.cleared=JSON.parse(JSON.stringify(nd.rows));monthDays(S.month).forEach(function(d){NK.forEach(function(k){nd.rows[d][k]=""})});nd.chg={};nd.ia=null;drawNeeds();return true}
+  if(a==="ia-unclear"){if(nd.cleared)nd.rows=nd.cleared;nd.cleared=null;nd.chg={};nd.ia=null;drawNeeds();return true}
   if(a==="ia-undo"){if(nd.ia&&nd.ia.backup)nd.rows=nd.ia.backup;nd.chg={};nd.ia=null;drawNeeds();toast("Import annulé.");return true}
   return false}
 document.addEventListener("change",function(ev){var t=ev.target;if(!S.nd||!S.nd.ia||!t)return;
   if(t.id==="ia-file"){S.nd.ia.file=t.files&&t.files[0]||null;S.nd.ia.msg="";drawNeeds()}
   else if(t.id==="ia-adapt")S.nd.ia.adapt=t.checked;
+  else if(t.id==="ia-replace")S.nd.ia.replace=t.checked;
   else if(t.getAttribute&&t.getAttribute("data-iamap")!==null)S.nd.ia.map[t.getAttribute("data-iamap")]=t.value});
 document.addEventListener("input",function(ev){var t=ev.target;if(S.nd&&S.nd.ia&&t&&t.id==="ia-text")S.nd.ia.text=t.value});
 function openFill(){
