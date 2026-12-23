@@ -1059,7 +1059,7 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   var cols=(res.colonnes||[]),have={};cols.forEach(function(c){if(NK.indexOf(c.poste)>=0)have[c.poste]=true});
   var unk=cols.filter(function(c){return c.poste==="inconnu"}).map(function(c){return"« "+c.nom+" »"});
   if(unk.length)warn.push("Poste inconnu sur ce site, ignoré : "+unk.join(", ")+".");
-  var keys=NK.filter(function(k){return have[k]}),miss=NK.filter(function(k){return!have[k]});
+  var keys=NK.filter(function(k){return have[k]}),miss=NK.filter(function(k){return!have[k]&&!(k==="prevol"&&have.ads)});
   if(!keys.length){ia.stage="pick";ia.msg="Aucune colonne de poste reconnue dans le document.";drawNeeds();return}
   if(miss.length)warn.push("Pas dans le document, laissé tel quel : "+miss.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")}).join(", ")+".");
   var rows=(res.lignes||[]).filter(function(r){return JOURS.indexOf(r.jour)>=0}),src=res.mois_document||(rows.filter(function(r){return r.date})[0]||{date:""}).date.slice(0,7);
@@ -1083,8 +1083,22 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   var hol=days.filter(function(d){return set[d]&&holiday(d)});if(hol.length)warn.push("Jour férié : "+hol.map(dshort).join(", ")+". Vérifie s'il est ouvert ou fermé.");
   (res.remarques||[]).slice(0,6).forEach(function(x){warn.push("L'IA signale : "+x)});
   nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
+  if(have.ads&&!have.prevol)iaPrevol(days.filter(function(d){return set[d]}));
   ia.sum=(adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
   drawNeeds()}
+/* Le prévol est compris dans les heures ADS et la fiche de la direction ne le détaille pas :
+   on reprend le prévol du mois précédent enregistré, jour de semaine pour jour de semaine. */
+function prevMonth(m){var y=+m.slice(0,4),n=+m.slice(5,7)-1;if(!n){n=12;y--}return y+"-"+(n<10?"0":"")+n}
+function iaPrevol(days){var pm=prevMonth(S.month),nd=S.nd;
+  call("ct_plan_get",{p_month:pm}).then(function(j){if(!j||S.nd!==nd||!nd.ia)return;
+    var by={};(j.need||[]).forEach(function(n){if(!(+n.ads))return;var w=dow(n.d),v=+n.prevol||0;(by[w]=by[w]||{})[v]=(by[w][v]||0)+1});
+    var pat={},txt=[];for(var w=0;w<7;w++){var c=by[w];if(!c)continue;var b=Object.keys(c).sort(function(x,y){return c[y]-c[x]})[0];pat[w]=+b;if(+b)txt.push(JOURS[w]+" "+num(+b)+" h")}
+    if(!Object.keys(pat).length){nd.ia.warn.unshift("Prévol : pas de besoins enregistrés en "+monthName(pm)+", à remplir à la main (il est compris dans les ADS).");drawNeeds();return}
+    var n=0,trop=[];days.forEach(function(d){var v=pat[dow(d)];if(v===undefined)return;
+      if(v>parseN(nd.rows[d].ads||"0")){trop.push(dshort(d)+" "+d.slice(8,10));return}
+      var s2=v?String(v).replace(".",","):"";if(nd.rows[d].prevol!==s2){nd.rows[d].prevol=s2;nd.chg[d+"|prevol"]=true;n++}});
+    nd.ia.warn.unshift("Prévol (compris dans les ADS) repris de "+monthName(pm)+" : "+(txt.length?txt.join(", "):"aucun")+"."+(trop.length?" Pas mis le "+trop.join(", ")+" : plus grand que les ADS.":""));
+    drawNeeds()})}
 function iaAct(a){var nd=S.nd;if(!nd)return false;
   if(a==="ia-open"){nd.ia={stage:"pick",file:null,text:"",adapt:true,msg:"",warn:[]};drawNeeds();return true}
   if(a==="ia-close"){nd.ia=null;drawNeeds();return true}
