@@ -1,0 +1,11 @@
+{
+  "version": "2.0",
+  "date": "2026-12-23",
+  "nouveautes": [
+    "Administration réservée au propriétaire : journal d'activité (30 jours), Tout déconnecter, code d'équipe, sauvegarde",
+    "Alertes sur ton téléphone : nouvel appareil, compte bloqué, actions sensibles d'un autre responsable",
+    "Blocage progressif après 5 codes faux : 15 min, puis 1 h, puis 24 h",
+    "Les agents ne voient plus le nom ni le statut des demandes des collègues",
+    "Sauvegardes le mercredi et le dimanche, dans la base et sur OneDrive ; le planning est gardé pour toujours"
+  ]
+}
