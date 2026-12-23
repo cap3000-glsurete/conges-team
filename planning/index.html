@@ -664,7 +664,7 @@ function loginView(){
   if(L.msg)h+='<div class="warn r">'+esc(L.msg)+"</div>";
   if(L.step==="team")h+='<form data-form="team" class="login" style="margin:0;padding:0;border:0"><label class="f">Code d\'équipe<input type="text" id="l-team" autocomplete="off"></label><button class="btn pri">Continuer</button></form>';
   else if(L.step==="names")h+='<p>Qui es-tu ?</p><div class="names">'+L.agents.map(function(a){return'<button type="button" class="btn" data-act="lpick" data-id="'+esc(a.id)+'">'+esc(a.name)+"</button>"}).join("")+"</div>";
-  else h+='<form data-form="pin" class="login" style="margin:0;padding:0;border:0"><p><b>'+esc(L.pick.name)+'</b></p><label class="f">Ton code<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password"></label><label class="c"><input type="checkbox" id="l-keep"> Rester connecté</label><button class="btn pri">Entrer</button><button type="button" class="btn" data-act="lback">Retour</button></form>';
+  else h+='<form data-form="pin" class="login" style="margin:0;padding:0;border:0"><p><b>'+esc(L.pick.name)+'</b></p><label class="f">Ton code<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password"></label><label class="c"><input type="checkbox" id="l-keep"> Se souvenir de moi</label><button class="btn pri">Entrer</button><button type="button" class="btn" data-act="lback">Retour</button></form>';
   return h+"</div>";
 }
 function render(){
@@ -1497,10 +1497,18 @@ function submitTeam(){var v=document.getElementById("l-team").value.trim();if(!v
 function submitPin(){var L=S.login,a=L.pick,pin=document.getElementById("l-pin").value.trim(),keep=document.getElementById("l-keep").checked;
   if(!a.has_pin){L.msg="Crée d'abord ton code dans CongésTeam.";return render()}
   if(pin.length<4){L.msg="Le code doit faire au moins 4 chiffres.";return render()}
-  rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin}).then(function(j){
-    if(j&&j.token){setToken(j.token,keep);L.msg="";load();return}
+  rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin,p_keep:keep}).then(function(j){
+    if(j&&j.token&&j.must_change){L.msg="Tu as un code provisoire : ouvre d'abord CongésTeam pour choisir ton code, puis reviens ici.";return render()}
+    if(j&&j.token){setToken(j.token,keep);L.msg="";lastAct=Date.now();load();return}
     var e=j&&j.error;
-    L.msg=e==="pin"?"Code incorrect. Encore "+j.left+" essai(s) avant blocage.":e==="locked"?"Compte bloqué"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.":e==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":"Connexion refusée.";render()},netFail)}
+    L.msg=e==="pin"?"Code incorrect. Encore "+j.left+" essai(s) avant blocage.":e==="locked"?"Connexion bloquée sur cet appareil"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.":e==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":e==="nopin"?"Pas encore de code : demande un code provisoire à ton responsable.":e==="expired"?"Code provisoire expiré : demande-en un nouveau.":"Connexion refusée.";render()},netFail)}
+/* 15 min sans rien faire = déconnexion (même règle que CongésTeam et que le serveur) */
+var IDLE_MIN=15,lastAct=Date.now(),lastTouch=0;
+function idleCheck(){if(S.token&&Date.now()-lastAct>IDLE_MIN*60000)logout("Déconnecté après "+IDLE_MIN+" min d'inactivité.")}
+function touchSrv(){if(!S.token||Date.now()-lastTouch<240000)return;lastTouch=Date.now();rpc("ct_touch",{p_token:S.token}).then(function(j){if(j&&j.error==="session"&&S.token)logout(ERR.session)},function(){})}
+["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.token&&Date.now()-lastAct>IDLE_MIN*60000)){lastAct=Date.now();touchSrv()}},{passive:true,capture:true})});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)idleCheck()});
+setInterval(idleCheck,30000);
 
 /* ---------- events ---------- */
 /* glisser-déposer : souris = on appuie et on tire ; doigt = appui long puis on glisse (un glissé rapide fait défiler la page) */

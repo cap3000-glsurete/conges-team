@@ -241,8 +241,12 @@ function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window
 }
 /* inactivity: agents are signed out after 15 min without use; the manager is not */
 var IDLE_MIN=15,lastAct=Date.now();
-function idleCheck(){if(S.ready&&S.token&&!S.mgr&&Date.now()-lastAct>IDLE_MIN*60000){S.idleOut=true;doLogout();S.idleOut=false}}
-["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.ready&&S.token&&!S.mgr&&Date.now()-lastAct>IDLE_MIN*60000))lastAct=Date.now()},{passive:true,capture:true})});
+/* 15 min sans rien faire = déconnexion, pour tout le monde et sur tout appareil. Le serveur applique la même règle ;
+   tant que la personne utilise l'appli, un petit signal toutes les 4 min garde la connexion ouverte. */
+var lastTouch=0;
+function idleCheck(){if(S.ready&&S.token&&Date.now()-lastAct>IDLE_MIN*60000){S.idleOut=true;doLogout();S.idleOut=false}}
+function touchSrv(){if(!S.token||Date.now()-lastTouch<240000)return;lastTouch=Date.now();rpc("ct_touch",{p_token:S.token}).then(function(j){if(j&&j.error==="session"&&S.token)doLogout(true)},function(){})}
+["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.ready&&S.token&&Date.now()-lastAct>IDLE_MIN*60000)){lastAct=Date.now();touchSrv()}},{passive:true,capture:true})});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)idleCheck()});
 setInterval(idleCheck,30000);
 function startLogin(){
@@ -317,15 +321,20 @@ function vLogin(){
   }else if(L.step==="names"){
     h+="<h2>Qui es-tu ?</h2>"+(L.agents.length?'<div class="names">'+L.agents.map(function(a){return'<button class="btn" data-act="lpick" data-id="'+esc(a.id)+'">'+esc(a.name)+"</button>"}).join("")+"</div>":'<p class="small muted">Aucun agent enregistré pour le moment.</p>')+msg+
       '<button class="btn sm" data-act="teamreset" style="align-self:flex-start">Changer de code d\'équipe</button>';
+  }else if(L.step==="newpin"){
+    h+="<h2>Choisis ton code</h2><p class=\"small muted\">Tu t'es connecté avec un code provisoire. Choisis maintenant ton code à toi : 4 chiffres ou plus, que toi seul connais.</p>"+
+      '<label class="f">Nouveau code<input type="password" inputmode="numeric" id="l-pin" autocomplete="new-password"></label><label class="f">Encore une fois<input type="password" inputmode="numeric" id="l-pin2" autocomplete="new-password" data-enter="lnew"></label>'+msg+
+      '<div class="row"><button class="btn pri" data-act="lnew">Enregistrer mon code</button></div>';
   }else{
     var a=L.pick;
     h+="<h2>"+esc(a.name)+"</h2>"+(a.has_pin?
-        '<input type="text" id="l-user" value="'+esc(a.name)+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label class="f">Ton code personnel<input type="password" inputmode="numeric" id="l-pin" autocomplete="current-password" data-enter="lgo"></label><p class="small muted">Code oublié ? Demande à ton responsable de le réinitialiser : tu en choisiras un nouveau à ta prochaine connexion.</p>':
-        '<p class="small muted">Première connexion : choisis ton code personnel, 4 chiffres ou plus. Toi seul le connais.</p><label class="f">Nouveau code<input type="password" inputmode="numeric" id="l-pin" autocomplete="off"></label><label class="f">Encore une fois<input type="password" inputmode="numeric" id="l-pin2" autocomplete="off" data-enter="lgo"></label>')+
-      '<label class="row"><input class="check" type="checkbox" id="l-keep"'+(store("ct_me")===a.id?" checked":"")+'> Rester connecté sur cet appareil</label><p class="small muted">Case cochée : l\'appli te garde connecté, et si elle te déconnecte pour inactivité, elle te redemande seulement ton code. Ne la coche pas sur un poste partagé comme le PC sécurité.</p>'+msg+
-      '<div class="row"><button class="btn pri" data-act="lgo">Se connecter</button><button class="btn" data-act="lback">Retour</button></div>';
+        '<input type="text" id="l-user" value="'+esc(a.name)+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label class="f">Ton code personnel (ou le code provisoire donné par ton responsable)<input type="password" inputmode="numeric" id="l-pin" autocomplete="current-password" data-enter="lgo"></label><p class="small muted">Code oublié ? Ton responsable te donne un code provisoire à 6 chiffres, valable 48 h. Tu choisiras ensuite ton propre code.</p>'+
+        '<label class="row"><input class="check" type="checkbox" id="l-keep"'+(store("ct_me")===a.id?" checked":"")+'> Rester connecté sur cet appareil</label><p class="small muted">Case cochée : l\'appli se souvient de toi sur cet appareil et ne te redemande que ton code. Dans tous les cas, la connexion s\'arrête après 15 min sans utilisation. Ne la coche pas sur un poste partagé comme le PC sécurité.</p>'+msg+
+        '<div class="row"><button class="btn pri" data-act="lgo">Se connecter</button><button class="btn" data-act="lback">Retour</button></div>':
+        '<p>Tu n\'as pas encore de code.</p><p class="small muted">Demande à ton responsable un code provisoire : il le crée dans CongésTeam (Responsable > Équipe > ton nom). Avec ce code, tu choisiras ensuite ton code à toi.</p>'+msg+
+        '<div class="row"><button class="btn" data-act="lback">Retour</button></div>');
   }
-  return h+'</section><p class="small muted">Connexion protégée : code d\'équipe, puis code personnel chiffré. Après 5 erreurs, le compte est bloqué 15 minutes.</p>';
+  return h+'</section><p class="small muted">Connexion protégée : code d\'équipe, puis code personnel chiffré. Après 5 erreurs, l\'appareil utilisé est bloqué 15 minutes.</p>';
 }
 function statusPill(r){return r.status==="approved"?'<span class="pill ok">Validé</span>':r.status==="pending"?'<span class="pill warn">En attente</span>':r.status==="refused"?'<span class="pill bad">Refusé</span>':'<span class="pill off">Annulé</span>'}
 function reqLine(r){return esc(TYPES[r.type]||r.type)+(r.half?" · le "+fmtS(r.from)+halfTxt(r):" · du "+fmtS(r.from)+" au "+fmtS(r.to))+" · "+fmtJ(dur(r))+" j"+(r.type==="CP"?" de CP décomptés":", sans décompte de CP")}
@@ -516,6 +525,8 @@ function renderSheet(){
       '<div class="row"><button class="btn pri" data-act="swapsend">Envoyer la proposition</button><button class="btn" data-act="close">Annuler</button></div>';
   }else if(f.kind==="retype"){
     h="<h2>Corriger le motif</h2><p><strong>"+esc(aName(f.r.agentId))+"</strong><br>"+reqLine(f.r)+'</p><label class="f">Motif<select id="s-rt" data-f="type">'+typeOpts(f.type)+'</select></label><div class="row"><button class="btn pri" data-act="retypeok">Enregistrer</button><button class="btn" data-act="close">Annuler</button></div>';
+  }else if(f.kind==="pincode"){
+    h="<h2>Code provisoire</h2><p>Pour <strong>"+esc(f.name)+'</strong> :</p><p style="font-size:34px;font-weight:800;letter-spacing:6px;margin:6px 0">'+esc(f.code)+'</p><p class="small muted">Donne-le à l\'agent de vive voix ou par message privé. Il marche une seule fois, jusqu\'au '+esc(fmtDT(f.until))+'. À sa connexion, l\'agent choisit son propre code. Son ancien code et ses connexions en cours sont annulés.</p><div class="row"><button class="btn pri" data-act="close">J\'ai noté le code</button></div>';
   }else if(f.kind==="ag"){
     var c=cfg(),self=f.id===S.me;
     h="<h2>"+(f.id?"Modifier l'agent":"Ajouter un agent")+'</h2><label class="f">Nom<input type="text" id="s-an" data-f="name" value="'+esc(f.name)+'"></label><label class="f">Poste<select id="s-ap" data-f="poste"><option value="">À définir</option>'+c.postes.map(function(p){return'<option'+(p===f.poste?" selected":"")+">"+esc(p)+"</option>"}).join("")+"</select></label>"+
@@ -525,7 +536,7 @@ function renderSheet(){
       (self?"":'<label class="row"><input class="check" type="checkbox" id="s-ar" data-fc="resp"'+(f.resp?" checked":"")+"> Accès responsable (valide les demandes, gère l'équipe)</label>")+
       (f.id&&!self?'<label class="row"><input class="check" type="checkbox" id="s-aa" data-fc="active"'+(f.active?" checked":"")+"> Agent actif</label>":"")+
       '<div class="row"><button class="btn pri" data-act="agsave">Enregistrer</button><button class="btn" data-act="close">Annuler</button></div>'+
-      (f.id&&!self?'<div class="row"><button class="btn sm" data-act="agpin">Réinitialiser son code</button><button class="btn sm danger" data-act="agdel">'+(f.sure?"Confirmer la suppression":"Supprimer l'agent")+"</button></div>":"");
+      (f.id&&!self?'<div class="row"><button class="btn sm" data-act="agpin">Donner un code provisoire</button><button class="btn sm danger" data-act="agdel">'+(f.sure?"Confirmer la suppression":"Supprimer l'agent")+"</button></div>":"");
   }
   $("#box").innerHTML=h;$("#sheet").classList.add("open");
   if(f.kind==="req")updVerdict();
@@ -626,17 +637,26 @@ var A={
       render(true)},function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
   teamreset:function(){S.team=null;store("ct_team",null);store("ct_me",null);S.login={step:"team",agents:[],pick:null,msg:""};render(true)},
   lpick:function(d){var a=S.login.agents.filter(function(x){return x.id===d.id})[0];if(!a)return;S.login.pick=a;S.login.step="pin";S.login.msg="";render(true)},
+  lnew:function(){var L=S.login,a=L.pick,p1=String($("#l-pin").value||"").trim(),p2=String($("#l-pin2").value||"").trim();
+    if(!/^[0-9]{4,}$/.test(p1)){L.msg="Le code doit faire au moins 4 chiffres.";render(true);return}
+    if(p1!==p2){L.msg="Les deux codes ne sont pas identiques.";render(true);return}
+    rpc("ct_pin_set",{p_token:S.tmpTok,p_new:p1}).then(function(j){
+      if(j&&j.ok){var keep=S.tmpKeep;setToken(S.tmpTok,keep);store("ct_me",keep?a.id:null);S.tmpTok=null;S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);toast("Ton code est enregistré.");load();return}
+      var e=j&&j.error;L.msg=e==="same"?"Choisis un code différent du code provisoire.":e==="short"?"Le code doit faire au moins 4 chiffres.":e==="expired"||e==="session"?"Le délai est dépassé : reconnecte-toi avec le code provisoire.":"Impossible d'enregistrer le code.";
+      if(e==="expired"||e==="session"){S.tmpTok=null;L.step="pin"}render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
   lback:function(){S.login.step="names";S.login.msg="";render(true)},
   lgo:function(){var L=S.login,a=L.pick,pin=String($("#l-pin").value||"").trim(),keep=$("#l-keep").checked;
     if(pin.length<4){L.msg="Le code doit faire au moins 4 chiffres.";render(true);return}
-    if(!a.has_pin&&pin!==String($("#l-pin2").value||"").trim()){L.msg="Les deux codes ne sont pas identiques.";render(true);return}
     L.msg="";
-    rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin}).then(function(j){
+    rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin,p_keep:keep}).then(function(j){
+      if(j&&j.token&&j.must_change){S.tmpTok=j.token;S.tmpKeep=keep;L.step="newpin";L.msg="";render(true);return}
       if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
       var e=j&&j.error;
       if(e==="pin")L.msg="Code incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.";
-      else if(e==="locked")L.msg="Trop d'erreurs : ce compte est bloqué"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.";
+      else if(e==="locked")L.msg="Trop d'erreurs : connexion bloquée sur cet appareil"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.";
       else if(e==="throttle")L.msg="Trop de tentatives. Réessaie dans 10 minutes.";
+      else if(e==="nopin")L.msg="Tu n'as pas encore de code : demande un code provisoire à ton responsable.";
+      else if(e==="expired")L.msg="Ce code provisoire a expiré (48 h). Demande-en un nouveau à ton responsable.";
       else if(e==="bad"){S.team=null;store("ct_team",null);L.step="team";L.msg="Le code d'équipe a changé. Demande le nouveau à ton responsable."}
       else L.msg="Connexion refusée.";
       render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
@@ -657,7 +677,7 @@ var A={
     var cs=num(f.cpSolde),cr=num(f.cpRate),hw=num(f.hoursWeek);
     if(cs!=null&&!f.cpDate){toast("Indique la date à laquelle ce solde est valable.");return}
     act("ct_agent_save",{p_id:f.id||null,p_name:name,p_poste:f.poste||"",p_active:!!f.active,p_cp:cs,p_role:f.resp||f.id===S.me?"resp":"agent",p_cp_date:cs!=null?f.cpDate:null,p_cp_rate:cr==null?2.5:cr,p_hours:hw},"Agent enregistré.").then(function(ok){if(ok)closeSheet()})},
-  agpin:function(){var f=S.sheet;act("ct_agent_reset",{p_id:f.id},"Code effacé. L'agent en choisira un nouveau à sa prochaine connexion.").then(function(ok){if(ok)closeSheet()})},
+  agpin:function(){var f=S.sheet;call("ct_agent_reset",{p_id:f.id}).then(function(j){if(!j||!j.code)return;openSheet({kind:"pincode",name:f.name,code:j.code,until:j.until});load()})},
   agdel:function(){var f=S.sheet;if(!f.sure){f.sure=true;renderSheet();return}
     call("ct_agent_delete",{p_id:f.id}).then(function(j){if(!j)return;closeSheet();toast(j.inactive?"Agent passé en inactif : ses congés restent dans l'historique.":"Agent supprimé.");load()})},
   /* criteria */
