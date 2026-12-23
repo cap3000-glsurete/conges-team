@@ -328,7 +328,7 @@ function vLogin(){
   }else{
     var a=L.pick;
     h+="<h2>"+esc(a.name)+"</h2>"+(a.has_pin?
-        '<input type="text" id="l-user" value="'+esc(a.name)+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label class="f">Ton code personnel (ou le code provisoire donné par ton responsable)<input type="password" inputmode="numeric" id="l-pin" autocomplete="current-password" data-enter="lgo"></label><p class="small muted">Code oublié ? Ton responsable te donne un code provisoire à 6 chiffres, valable 48 h. Tu choisiras ensuite ton propre code.</p>'+
+        '<input type="text" id="l-user" value="'+esc(a.name)+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label class="f">Ton code personnel (ou le code provisoire donné par ton responsable)<input type="password" inputmode="numeric" id="l-pin" autocomplete="current-password" data-enter="lgo"></label><p class="small muted">Code oublié ? Ton responsable te donne un code provisoire à 6 chiffres, valable 6 h. Tu choisiras ensuite ton propre code.</p>'+
         '<label class="row"><input class="check" type="checkbox" id="l-keep"'+(store("ct_me")===a.id?" checked":"")+'> Rester connecté sur cet appareil</label><p class="small muted">Case cochée : l\'appli se souvient de toi sur cet appareil et ne te redemande que ton code. Dans tous les cas, la connexion s\'arrête après 15 min sans utilisation. Ne la coche pas sur un poste partagé comme le PC sécurité.</p>'+msg+
         '<div class="row"><button class="btn pri" data-act="lgo">Se connecter</button><button class="btn" data-act="lback">Retour</button></div>':
         '<p>Tu n\'as pas encore de code.</p><p class="small muted">Demande à ton responsable un code provisoire : il le crée dans CongésTeam (Responsable > Équipe > ton nom). Avec ce code, tu choisiras ensuite ton code à toi.</p>'+msg+
@@ -656,7 +656,7 @@ var A={
       else if(e==="locked")L.msg="Trop d'erreurs : connexion bloquée sur cet appareil"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.";
       else if(e==="throttle")L.msg="Trop de tentatives. Réessaie dans 10 minutes.";
       else if(e==="nopin")L.msg="Tu n'as pas encore de code : demande un code provisoire à ton responsable.";
-      else if(e==="expired")L.msg="Ce code provisoire a expiré (48 h). Demande-en un nouveau à ton responsable.";
+      else if(e==="expired")L.msg="Ce code provisoire a expiré (6 h). Demande-en un nouveau à ton responsable.";
       else if(e==="bad"){S.team=null;store("ct_team",null);L.step="team";L.msg="Le code d'équipe a changé. Demande le nouveau à ton responsable."}
       else L.msg="Connexion refusée.";
       render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
