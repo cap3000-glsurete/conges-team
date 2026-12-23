@@ -1,10 +1,11 @@
 {
-  "version": "2.2.1",
+  "version": "2.3",
   "date": "2026-12-23",
   "nouveautes": [
     "Besoins du mois : « Importer avec l'IA » lit la capture, le PDF ou le texte du mail de la direction et remplit le tableau.",
     "Option pour caler un tableau d'un autre mois sur le mois choisi (lundi sur lundi…), jours exceptionnels signalés.",
     "Contrôle automatique des totaux de la fiche, postes inconnus signalés, cases changées en jaune, « Annuler l'import ».",
-    "Import IA : le prévol (compris dans les ADS) est repris du mois précédent, jour de semaine pour jour de semaine."
+    "Import IA : le prévol (compris dans les ADS) est repris du mois précédent, jour de semaine pour jour de semaine.",
+    "Import IA : un seul bouton pour tout — capture, photo, PDF, Excel (xlsx, xls, ods), CSV ou texte."
   ]
 }
