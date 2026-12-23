@@ -17,6 +17,7 @@ self.addEventListener("push", function (e) {
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  if (url.indexOf(self.registration.scope) !== 0) url = self.registration.scope; // jamais vers un autre site
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
       // le dossier planning/ est une autre appli : un rappel CongésTeam ne doit pas l'ouvrir

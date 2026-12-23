@@ -1057,15 +1057,18 @@ function iaRun(){var ia=S.nd.ia,f=ia.file,txt=(ia.text||"").trim();
 /* Un seul bouton pour tout : l'appli met chaque fichier dans une forme que l'IA lit. */
 function iaExt(f){return (f.name.split(".").pop()||"").toLowerCase()}
 function iaText(f){return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){ok(String(r.result))};r.onerror=ko;r.readAsText(f)})}
-function iaXlsxLib(){if(window.XLSX)return Promise.resolve(window.XLSX);return new Promise(function(ok,ko){var sc=document.createElement("script");
-  sc.src="xlsx.full.min.js";sc.onload=function(){window.XLSX?ok(window.XLSX):ko(new Error("format"))};sc.onerror=function(){ko(new Error("lib"))};document.head.appendChild(sc)})}
+/* Le fichier Excel est lu à part (Worker), coupé du reste de la page : un fichier piégé ne peut rien toucher dans l'appli, et un fichier qui bloque est arrêté au bout de 20 s. */
+function iaXlsx(buf){return new Promise(function(ok,ko){var w;try{w=new Worker("xlsx-worker.js")}catch(e){return ko(new Error("lib"))}
+  var t=setTimeout(function(){w.terminate();ko(new Error("format"))},20000);
+  w.onmessage=function(ev){clearTimeout(t);w.terminate();var d=ev.data||{};if(d.err)ko(new Error(d.err));else ok(d.sheets||[])};
+  w.onerror=function(){clearTimeout(t);w.terminate();ko(new Error("format"))};
+  w.postMessage(buf,[buf])})}
 function iaFile(f){var e=iaExt(f),t=f.type||"";
   if(t==="application/pdf"||e==="pdf")return iaB64(f).then(function(b){return{pdf:b}});
   if(/^image\//.test(t)||/^(jpe?g|png|webp|gif|bmp|heic|heif)$/.test(e))return iaImages(f).then(function(a){return{images:a}});
-  if(/^(xlsx|xlsm|xls|ods)$/.test(e)||/spreadsheet|excel/.test(t))return iaXlsxLib().then(function(X){return f.arrayBuffer().then(function(buf){
-    var wb=X.read(buf,{type:"array",cellDates:true}),out=[];
-    wb.SheetNames.forEach(function(n){var c=X.utils.sheet_to_csv(wb.Sheets[n],{FS:";",blankrows:false,dateNF:"yyyy-mm-dd"}).trim();if(c)out.push("Feuille « "+n+" » :\n"+c)});
-    if(!out.length)throw new Error("vide");return{text:("Fichier Excel « "+f.name+" » (cellules séparées par ;) :\n"+out.join("\n\n")).slice(0,60000)}})});
+  if(/^(xlsx|xlsm|xls|ods)$/.test(e)||/spreadsheet|excel/.test(t))return f.arrayBuffer().then(iaXlsx).then(function(sh){
+    var out=sh.filter(function(x){return x.csv}).map(function(x){return"Feuille « "+x.name+" » :\n"+x.csv});
+    if(!out.length)throw new Error("vide");return{text:("Fichier Excel « "+f.name+" » (cellules séparées par ;) :\n"+out.join("\n\n")).slice(0,60000)}});
   if(/^(csv|tsv|txt|eml|html?|md|json)$/.test(e)||/^text\//.test(t))return iaText(f).then(function(x){return{text:("Fichier « "+f.name+" » :\n"+x.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,"").replace(/<br\s*\/?>|<\/(p|div|tr)>/gi,"\n").replace(/<\/t[dh]>/gi,";").replace(/<[^>]+>/g,"")).slice(0,60000)}});
   return Promise.reject(new Error("format"))}
 function iaVal(v){return v==null||isNaN(+v)?0:+v}
@@ -1365,6 +1368,7 @@ function toast(msg,undo){var b=document.getElementById("toastbox");undoFn=undo||
   clearTimeout(toastT);toastT=setTimeout(function(){b.innerHTML="";undoFn=null},undo?9000:4000)}
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
 var ERR={nom:"Nom vide ou trop long (40 caractères au plus).",nom_pris:"Ce nom est déjà utilisé par un autre agent.",postes:"Postes incorrects.",jours:"Jours incorrects.",data:"Réglage incorrect.",ordre:"Ordre incorrect : recharge la page et réessaie.",deja:"Cet agent est déjà dans le planning.",session:"Session expirée, reconnecte-toi.",forbidden:"Le planning est réservé au responsable.",agent:"Agent inconnu du planning.",times:"Heures incorrectes.",pause:"Pause incorrecte.",date:"Date incorrecte."};
+if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.innerHTML=""}}
 function call(fn,args){args.p_token=S.token;
   return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")logout(ERR[j.error]);else if(j.error==="forbidden"){S.token=null;closeEditor();S.login={step:"team",agents:[],pick:null,msg:ERR.forbidden};startLogin()}else toast(ERR[j.error]||"Action refusée.");return null}return j},
     function(){toast("Connexion impossible : rien n'a été enregistré. Réessaie.");return null})}
