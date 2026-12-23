@@ -1,12 +1,12 @@
 {
-  "version": "2.4.8",
+  "version": "2.4.9",
   "date": "2026-12-24",
   "nouveautes": [
+    "Mise à jour automatique corrigée : à l'ouverture, au retour dans l'appli et à la connexion, la nouvelle version se charge toute seule si rien n'est en cours.",
     "Import par l'IA : le total du mois par poste s'affiche dans le résultat.",
     "Besoins : bouton « Vider le tableau » (annulable), et à l'import « Remplacer tout le tableau » pour ne pas garder d'anciens chiffres.",
     "Import par l'IA : accepte aussi une commande en semaine type (effectif et horaires, sans dates). Si un nom de poste est inconnu, l'appli demande à quoi il correspond.",
     "Sécurité : les outils PDF et Excel sont maintenant hébergés dans l'appli (versions corrigées), plus rien n'est chargé depuis un site extérieur.",
-    "Sécurité : l'appli refuse d'envoyer des données ailleurs que vers son propre serveur (protection du navigateur).",
-    "Anti-abus : nombre de demandes, d'échanges et de lectures par l'IA limité par jour."
+    "Sécurité : l'appli refuse d'envoyer des données ailleurs que vers son propre serveur (protection du navigateur)."
   ]
 }
