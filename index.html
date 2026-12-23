@@ -153,7 +153,9 @@ function agent(id){for(var i=0;i<S.agents.length;i++)if(S.agents[i].id===id)retu
 function reqBy(id){for(var i=0;i<S.requests.length;i++)if(S.requests[i].id===id)return S.requests[i];return null}
 function aName(id){var a=agent(id);return a?a.name:"Agent supprimé"}
 function actives(){return S.agents.filter(function(a){return a.active!==false}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"fr")})}
-function live(r){return r.status==="pending"||r.status==="approved"}
+function live(r){return r.status==="pending"||r.status==="approved"||r.status==="busy"}
+/* demandes des collègues vues par un agent : « busy », sans nom ni statut */
+function isMineOrMgr(r){return S.mgr||r.agentId===S.me}
 function absOn(d,except){return S.requests.filter(function(r){return live(r)&&r.from<=d&&d<=r.to&&r.id!==except})}
 
 /* Jours décomptés : tous les jours sauf les dimanches et les jours fériés français. */
@@ -191,7 +193,7 @@ function checkDay(d,ag,except){
   if(diff(T,d)<c.noticeDays)return{code:"delai",abs:abs};
   if(others.length>=c.maxAbsents)return{code:"complet",abs:abs};
   if(ag&&ag.poste&&c.quotas[ag.poste]!=null){
-    var n=others.filter(function(r){var o=agent(r.agentId);return o&&o.poste===ag.poste}).length;
+    var n=others.filter(function(r){var po=r.poste!=null?r.poste:(agent(r.agentId)||{}).poste;return po===ag.poste}).length;
     if(n>=+c.quotas[ag.poste])return{code:"poste",abs:abs,label:ag.poste};
   }
   return{code:(c.maxAbsents>1&&others.length===c.maxAbsents-1)?"limite":"ok",abs:abs};
@@ -343,18 +345,20 @@ function vCal(){
     h+='<button class="day '+c.code+(c.pend?" pend":"")+(s===S.day?" sel":"")+(s===T?" today":"")+'" data-act="day" data-iso="'+s+'" aria-label="'+esc(fmt(s)+", "+reason(c)+(c.pend?" (en attente)":"")+(c.abs.length?", "+c.abs.length+" absent"+(c.abs.length>1?"s":""):""))+'"><span class="n">'+d+"</span>"+(c.abs.length?'<span class="cnt '+(c.abs.some(function(r){return r.status==="pending"})?"cp":"ca")+'">'+c.abs.length+"</span>":"")+"</button>"}
   h+='</div><div class="legend"><span><i class="sw" style="background:var(--ok-bg)"></i>Possible</span><span><i class="sw" style="background:var(--warn-bg)"></i>Dernière place</span><span><i class="sw" style="background:var(--bad-bg)"></i>Complet</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--off-bg) 0 3px,var(--line) 3px 5px)"></i>Bloqué</span><span><i class="sw" style="background:var(--off-bg)"></i>Délai trop court</span><span><i class="sw" style="background:var(--accent)"></i>Mon congé validé</span><span><i class="sw" style="border:2px dashed var(--accent)"></i>Mon congé en attente</span><span><i class="sw" style="background:var(--ok);border-radius:7px"></i>Absences validées</span><span><i class="sw" style="background:var(--warn);border-radius:7px"></i>Absence en attente</span></div></section>';
   h+='<section class="card">';
-  if(!S.day)h+='<p class="muted">Touche un jour pour voir qui est absent et si la date est possible.</p>';
+  if(!S.day)h+='<p class="muted">'+(S.mgr?"Touche un jour pour voir qui est absent et si la date est possible.":"Touche un jour pour voir si la date est possible.")+'</p>';
   else{var c2=checkDay(S.day,me);
     h+='<div class="row between"><h3 style="text-transform:capitalize">'+esc(fmt(S.day))+'</h3><span class="pill '+(isFree(c2.code)?(c2.code==="ok"?"ok":"warn"):c2.code==="mine"?"off":"bad")+'">'+esc(reason(c2))+"</span></div>";
-    if(c2.abs.length)h+='<div class="list">'+c2.abs.map(function(r){var a=agent(r.agentId);return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+(a&&a.poste?' <span class="muted small">'+esc(a.poste)+"</span>":"")+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>";
-    else h+='<p class="small muted">Personne en congé ce jour.</p>';
+    var own2=c2.abs.filter(isMineOrMgr),oth2=c2.abs.length-own2.length;
+    if(own2.length)h+='<div class="list">'+own2.map(function(r){var a=agent(r.agentId);return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+(a&&a.poste?' <span class="muted small">'+esc(a.poste)+"</span>":"")+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>";
+    if(oth2)h+='<p class="small muted">'+(own2.length?"Et ":"")+oth2+" autre"+(oth2>1?"s":"")+" demande"+(oth2>1?"s":"")+" en cours ce jour-là.</p>";
+    if(!c2.abs.length)h+='<p class="small muted">Personne en congé ce jour.</p>';
     var sw=swapsOn(S.day);if(sw.length)h+='<div class="list">'+sw.map(function(x){return'<div class="item"><div><div class="t">Échange de vacation</div><div class="small muted">'+swapLine(x)+'</div></div>'+swapPill(x)+"</div>"}).join("")+"</div>";
     if(me&&c2.code!=="passe"&&c2.code!=="mine")h+='<button class="btn pri" data-act="newreq" data-from="'+S.day+'">'+(isFree(c2.code)?"Poser une demande à partir de ce jour":"Demander ce jour quand même")+"</button>";
   }
   h+="</section>";
   var a=y+"-"+pad(mo+1)+"-01",z=y+"-"+pad(mo+1)+"-"+pad(n);
-  var inM=S.requests.filter(function(r){return live(r)&&r.from<=z&&r.to>=a}).sort(function(p,q){return p.from<q.from?-1:1});
-  h+='<section class="card"><h3>Absences du mois</h3>'+(inM.length?'<div class="list">'+inM.map(function(r){return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>":'<p class="small muted">Aucune absence posée sur ce mois.</p>')+"</section>";
+  var inM=S.requests.filter(function(r){return live(r)&&isMineOrMgr(r)&&r.from<=z&&r.to>=a}).sort(function(p,q){return p.from<q.from?-1:1});
+  h+='<section class="card"><h3>'+(S.mgr?"Absences du mois":"Mes absences du mois")+'</h3>'+(S.mgr?"":'<p class="small muted">Les demandes des collègues ne sont pas affichées. Les couleurs du calendrier en tiennent compte (nombre de demandes en cours par jour).</p>')+''+(inM.length?'<div class="list">'+inM.map(function(r){return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>":'<p class="small muted">Aucune absence posée sur ce mois.</p>')+"</section>";
   var c=cfg();
   h+='<section class="card"><h3>Règles en vigueur</h3><p class="small">'+c.maxAbsents+" absent"+(c.maxAbsents>1?"s":"")+" maximum par jour · demande "+c.noticeDays+" jours avant"+
     Object.keys(c.quotas).map(function(k){return" · "+esc(k)+" : "+esc(c.quotas[k])+" à la fois"}).join("")+'</p><p class="small muted">Ces règles avertissent sans bloquer : le responsable décide de chaque demande.</p>'+
