@@ -404,7 +404,7 @@ function vMgr(){
     h+='</section><section class="card"><h3>Déjà transmis</h3>'+(done.length?'<div class="list">'+done.map(function(r){return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+'</div></div><span class="small muted">le '+fmtDT(r.hrSentAt)+"</span></div>"}).join("")+"</div>":'<p class="small muted">Aucun envoi enregistré.</p>')+"</section>";
   }else if(S.sec==="eq"){
     var all=S.agents.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"fr")});
-    h+='<section class="card"><div class="row between"><h2>Équipe ('+actives().length+')</h2><button class="btn pri" data-act="agnew">Ajouter un agent</button></div>'+(all.length?'<div class="list">'+all.map(function(a){return'<div class="item"><div><div class="t">'+esc(a.name)+(a.role==="resp"?' <span class="pill ok">Responsable</span>':"")+(a.active===false?' <span class="pill off">Inactif</span>':"")+(a.locked?' <span class="pill bad">Bloqué 15 min</span>':"")+'</div><div class="small muted">'+(a.poste?esc(a.poste):"Poste à définir")+" · "+(a.hasPin?"code créé":"pas encore de code")+'</div><div class="small muted">'+esc(cpLine(a))+'</div></div><button class="btn sm" data-act="agedit" data-id="'+a.id+'">Modifier</button></div>'}).join("")+"</div>":"")+"</section>";
+    h+='<section class="card"><div class="row between"><h2>Équipe ('+actives().length+')</h2><button class="btn pri" data-act="agnew">Ajouter un agent</button></div>'+(all.length?'<div class="list">'+all.map(function(a){return'<div class="item"><div><div class="t">'+esc(a.name)+(a.role==="resp"?' <span class="pill ok">Responsable</span>':"")+(a.active===false?' <span class="pill off">Inactif</span>':"")+(a.locked?' <span class="pill bad">Bloqué</span>':"")+'</div><div class="small muted">'+(a.poste?esc(a.poste):"Poste à définir")+" · "+(a.hasPin?"code créé":"pas encore de code")+'</div><div class="small muted">'+esc(cpLine(a))+'</div></div><button class="btn sm" data-act="agedit" data-id="'+a.id+'">Modifier</button></div>'}).join("")+"</div>":"")+"</section>";
   }else if(S.sec==="cr"){
     if(!S.draft)S.draft=JSON.parse(JSON.stringify({maxAbsents:c.maxAbsents,noticeDays:c.noticeDays,postes:c.postes,quotas:c.quotas,blocked:c.blocked,cpFrom:c.cpFrom}));
     var D=S.draft;
@@ -566,7 +566,7 @@ var A={
       if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
       var e=j&&j.error;
       if(e==="pin")L.msg="Code incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.";
-      else if(e==="locked")L.msg="Trop d'erreurs : ce compte est bloqué 15 minutes. Ton responsable peut réinitialiser ton code.";
+      else if(e==="locked")L.msg="Trop d'erreurs : ce compte est bloqué"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.";
       else if(e==="throttle")L.msg="Trop de tentatives. Réessaie dans 10 minutes.";
       else if(e==="bad"){S.team=null;store("ct_team",null);L.step="team";L.msg="Le code d'équipe a changé. Demande le nouveau à ton responsable."}
       else L.msg="Connexion refusée.";
