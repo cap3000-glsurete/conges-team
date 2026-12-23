@@ -1,12 +1,9 @@
 {
-  "version": "2.1",
+  "version": "2.2",
   "date": "2026-12-23",
   "nouveautes": [
-    "Mise à jour automatique : sur l'écran de connexion (par exemple après la déconnexion de 15 minutes), l'appli se recharge seule dans la nouvelle version ; connecté, un bandeau vert la propose",
-    "Administration réservée au propriétaire : journal d'activité (30 jours), Tout déconnecter, code d'équipe, sauvegarde",
-    "Alertes sur ton téléphone : nouvel appareil, compte bloqué, actions sensibles d'un autre responsable",
-    "Blocage progressif après 5 codes faux : 15 min, puis 1 h, puis 24 h",
-    "Les agents ne voient plus le nom ni le statut des demandes des collègues",
-    "Sauvegardes le mercredi et le dimanche, dans la base et sur OneDrive ; le planning est gardé pour toujours"
+    "Besoins du mois : « Importer avec l'IA » lit la capture, le PDF ou le texte du mail de la direction et remplit le tableau.",
+    "Option pour caler un tableau d'un autre mois sur le mois choisi (lundi sur lundi…), jours exceptionnels signalés.",
+    "Contrôle automatique des totaux de la fiche, postes inconnus signalés, cases changées en jaune, « Annuler l'import »."
   ]
 }

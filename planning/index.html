@@ -976,11 +976,12 @@ function drawNeeds(){
   var nd=S.nd;if(!nd)return;
   var days=monthDays(S.month);
   var h='<div class="overlay" data-act="bg"><div class="panel" style="width:min(760px,100%)" role="dialog" aria-modal="true" aria-label="Besoins du mois">';
-  h+='<div class="row between"><h2>Besoins de '+monthName(S.month)+'</h2><button type="button" class="btn sm" data-act="close">Fermer</button></div>';
+  h+='<div class="row between"><h2>Besoins de '+monthName(S.month)+'</h2><div class="row"><button type="button" class="btn sm pri" data-act="ia-open">Importer avec l\'IA</button><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>';
+  h+=iaHtml();
   h+='<p class="muted small">Chiffres de la fiche de la direction, en heures. Tu peux corriger une case, ou copier un tableau depuis Excel et le coller dans la première case. Un jour férié fermé = tout à zéro. Rien n\'est pris en compte tant que tu n\'as pas enregistré.</p>';
   h+='<div class="scroll"><table class="stat"><thead><tr><th>Jour</th>'+NL.map(function(l){return"<th>"+l+"</th>"}).join("")+"</tr></thead><tbody>";
   days.forEach(function(d){
-    h+='<tr><th>'+dshort(d)+"</th>"+NK.map(function(k){return'<td><input type="text" inputmode="decimal" style="width:64px" aria-label="'+dshort(d)+" "+esc(NL[NK.indexOf(k)])+'" data-nd="'+d+"|"+k+'" value="'+esc(nd.rows[d][k])+'"></td>'}).join("")+"</tr>";
+    h+='<tr><th>'+dshort(d)+"</th>"+NK.map(function(k){return'<td><input type="text" inputmode="decimal" style="width:64px" aria-label="'+dshort(d)+" "+esc(NL[NK.indexOf(k)])+'" data-nd="'+d+"|"+k+'" value="'+esc(nd.rows[d][k])+'"'+(nd.chg&&nd.chg[d+"|"+k]?' style="width:64px;background:#fff3b0;border-color:#c99a00"':"")+'></td>'}).join("")+"</tr>";
   });
   h+='<tr><th>Total calculé</th>'+NK.map(function(k){return'<td><b id="ndt-'+k+'"></b></td>'}).join("")+"</tr>";
   h+='<tr><th>Total de la fiche</th>'+NK.map(function(k){return'<td><input type="text" inputmode="decimal" style="width:64px" aria-label="Total fiche '+esc(NL[NK.indexOf(k)])+'" data-nt="'+k+'" value="'+esc(nd.tot[k]||"")+'"></td>'}).join("")+"</tr>";
@@ -1014,6 +1015,86 @@ document.addEventListener("paste",function(ev){
   txt.replace(/\r/g,"").replace(/\n+$/,"").split("\n").forEach(function(line,i){line.split("\t").forEach(function(v,j){var d=days[r0+i],k=NK[c0+j];if(d&&k)S.nd.rows[d][k]=v.trim().replace(/\s/g,"")})});
   drawNeeds();
 });
+
+/* ---------- Import des besoins par l'IA (capture, PDF ou texte du mail) ----------
+   L'IA lit seulement ; l'appli recale les jours et remplit le tableau ; rien n'est enregistré avant « Enregistrer les besoins ». */
+var IA_ERR={cle:"La clé de l'IA n'est pas réglée sur le serveur.",credit:"Crédit de l'IA épuisé ou plafond du mois atteint (Console Claude).",occupe:"L'IA est surchargée : réessaie dans une minute.",
+  taille:"Fichier trop lourd (8 Mo au plus).",format:"Format non pris : capture (JPG, PNG), PDF ou texte.",vide:"Choisis un fichier ou colle le texte du mail.",ia:"L'IA n'a pas pu lire le document. Réessaie, ou avec une capture plus nette.",serveur:"Serveur injoignable : réessaie."};
+var JOURS=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
+  var h='<div class="box" style="margin:8px 0;padding:10px;border:1px solid #b9cde4;border-radius:10px;background:#f3f8fd">';
+  if(ia.stage==="done"){h+='<b>Lu par l\'IA</b>'+(ia.sum?'<div class="small">'+ia.sum+"</div>":"");
+    if(ia.warn.length)h+='<div class="warn o" style="margin-top:6px">'+ia.warn.map(function(w){return"• "+w}).join("<br>")+"</div>";
+    h+='<p class="small muted">Les cases changées sont en jaune. Vérifie, corrige si besoin, puis « Enregistrer les besoins » en bas. Rien n\'est enregistré avant.</p><div class="row"><button type="button" class="btn sm" data-act="ia-undo">Annuler l\'import</button><button type="button" class="btn sm" data-act="ia-open">Importer un autre document</button></div>';
+    return h+"</div>"}
+  var busy=ia.stage==="busy";
+  h+='<b>Importer avec l\'IA</b><p class="small muted">Une capture du mail, le PDF, ou le texte collé. L\'IA recopie les heures par jour et par poste ; tu vérifies avant d\'enregistrer.</p>';
+  h+='<label class="f">Capture ou PDF<input type="file" id="ia-file" accept="image/*,application/pdf"'+(busy?" disabled":"")+'></label>'+(ia.file?'<div class="small">Choisi : '+esc(ia.file.name)+"</div>":"");
+  h+='<label class="f">ou texte du mail<textarea id="ia-text" rows="3" style="width:100%"'+(busy?" disabled":"")+' placeholder="Colle ici le tableau copié depuis le mail">'+esc(ia.text||"")+"</textarea></label>";
+  h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-adapt"'+(ia.adapt?" checked":"")+(busy?" disabled":"")+'><span class="small">Si le tableau est d\'un autre mois, le caler sur '+monthName(S.month)+' : les lundis sur les lundis, les mardis sur les mardis… (les jours exceptionnels ne sont pas recopiés)</span></label>';
+  if(ia.msg)h+='<div class="warn r" style="margin:6px 0">'+esc(ia.msg)+"</div>";
+  h+='<div class="row"><button type="button" class="btn pri" data-act="ia-run"'+(busy?" disabled":"")+">"+(busy?"Lecture en cours… (20 à 60 s)":"Lire avec l'IA")+'</button><button type="button" class="btn sm" data-act="ia-close"'+(busy?" disabled":"")+">Fermer l'import</button></div>";
+  return h+"</div>"}
+function iaB64(blob){return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){ok(String(r.result).split(",")[1])};r.onerror=ko;r.readAsDataURL(blob)})}
+/* une longue capture de téléphone est coupée en morceaux qui se chevauchent, pour rester lisible */
+function iaImages(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){URL.revokeObjectURL(u);var W=Math.min(im.naturalWidth,1100),sc=W/im.naturalWidth,H=Math.round(im.naturalHeight*sc),step=1400,ov=140,out=[];
+    for(var y=0;y<H;y+=step-ov){var h=Math.min(step,H-y),c=document.createElement("canvas");c.width=W;c.height=h;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,h);
+      g.drawImage(im,0,y/sc,im.naturalWidth,h/sc,0,0,W,h);out.push({media_type:"image/jpeg",data:c.toDataURL("image/jpeg",0.88).split(",")[1]});if(y+h>=H||out.length>=8)break}
+    ok(out)};
+  im.onerror=function(){URL.revokeObjectURL(u);ko(new Error("image"))};im.src=u})}
+function iaRun(){var ia=S.nd.ia,f=ia.file,txt=(ia.text||"").trim();
+  if(!f&&!txt){ia.msg=IA_ERR.vide;drawNeeds();return}
+  if(f&&f.size>8*1024*1024){ia.msg=IA_ERR.taille;drawNeeds();return}
+  ia.stage="busy";ia.msg="";drawNeeds();
+  var prep=!f?Promise.resolve({}):f.type==="application/pdf"?iaB64(f).then(function(b){return{pdf:b}}):/^image\//.test(f.type)?iaImages(f).then(function(a){return{images:a}}):Promise.reject(new Error("format"));
+  prep.then(function(b){b.token=S.token;if(txt)b.text=txt;
+    return fetch(SB_URL+"/functions/v1/ct-besoins-ia",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY},body:JSON.stringify(b)}).then(function(r){return r.json()})})
+  .then(function(j){if(!S.nd)return;
+    if(!j||!j.ok){var e=j&&j.error;if(e==="session"){logout(ERR.session);return}ia.stage="pick";ia.msg=IA_ERR[e]||IA_ERR.ia;drawNeeds();return}
+    iaApply(j.result)},
+  function(e){if(!S.nd)return;ia.stage="pick";ia.msg=e&&e.message==="format"?IA_ERR.format:e&&e.message==="image"?"Image illisible.":IA_ERR.serveur;drawNeeds()})}
+function iaVal(v){return v==null||isNaN(+v)?0:+v}
+function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={},before=JSON.parse(JSON.stringify(nd.rows));
+  var cols=(res.colonnes||[]),have={};cols.forEach(function(c){if(NK.indexOf(c.poste)>=0)have[c.poste]=true});
+  var unk=cols.filter(function(c){return c.poste==="inconnu"}).map(function(c){return"« "+c.nom+" »"});
+  if(unk.length)warn.push("Poste inconnu sur ce site, ignoré : "+unk.join(", ")+".");
+  var keys=NK.filter(function(k){return have[k]}),miss=NK.filter(function(k){return!have[k]});
+  if(!keys.length){ia.stage="pick";ia.msg="Aucune colonne de poste reconnue dans le document.";drawNeeds();return}
+  if(miss.length)warn.push("Pas dans le document, laissé tel quel : "+miss.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")}).join(", ")+".");
+  var rows=(res.lignes||[]).filter(function(r){return JOURS.indexOf(r.jour)>=0}),src=res.mois_document||(rows.filter(function(r){return r.date})[0]||{date:""}).date.slice(0,7);
+  /* contrôle des totaux écrits sur la fiche */
+  var tot=res.totaux_document||{};keys.forEach(function(k){if(tot[k]==null)return;var s2=rows.reduce(function(a,r){return a+iaVal(r[k])},0);
+    if(Math.abs(s2-tot[k])>0.3)warn.push(NL[NK.indexOf(k)]+" : la fiche annonce "+num(tot[k])+" h, les lignes lues font "+num(s2)+" h (écart "+num(Math.abs(s2-tot[k]))+" h). Une ligne est peut-être mal lue ou mal comptée sur la fiche.")});
+  var adapt=ia.adapt&&src&&src!==S.month,set={};
+  if(!adapt){rows.forEach(function(r){if(r.date&&r.date.slice(0,7)===S.month)set[r.date]=r});
+    if(!Object.keys(set).length){ia.stage="pick";ia.msg="Le document ne contient pas de jour de "+monthName(S.month)+". Coche « caler sur "+monthName(S.month)+" » pour l'adapter.";drawNeeds();return}}
+  else{var by={};rows.forEach(function(r){var tot2=keys.reduce(function(a,k){return a+iaVal(r[k])},0);if(tot2<=0){warn.push("Jour fermé non recopié : "+(r.date?dshort(r.date)+" "+r.date.slice(8,10)+"/"+r.date.slice(5,7):r.jour)+".");return}(by[r.jour]=by[r.jour]||[]).push(r)});
+    var ref={},exc=[];
+    JOURS.forEach(function(j){var L=by[j];if(!L)return;
+      var cnt={},best=null;L.forEach(function(r){var sig=keys.map(function(k){return iaVal(r[k])}).join("|");cnt[sig]=(cnt[sig]||0)+1;if(!best||cnt[sig]>cnt[best])best=sig});
+      ref[j]=L.filter(function(r){return keys.map(function(k){return iaVal(r[k])}).join("|")===best})[0];
+      L.forEach(function(r){if(keys.map(function(k){return iaVal(r[k])}).join("|")!==best)exc.push(j+" "+(r.date?r.date.slice(8,10)+"/"+r.date.slice(5,7):"")+(r.note?" ("+r.note+")":""))})});
+    if(exc.length)warn.push("Jours exceptionnels, non recopiés : "+exc.join(", ")+".");
+    days.forEach(function(d){var r=ref[JOURS[dow(d)]];if(r)set[d]=r});
+    var noDay=JOURS.filter(function(j){return!ref[j]});if(noDay.length)warn.push("Aucun modèle dans le document pour : "+noDay.join(", ")+" (laissé tel quel).")}
+  var n=0;days.forEach(function(d){var r=set[d];if(!r)return;n++;
+    keys.forEach(function(k){var v=r[k]==null?"":String(r[k]).replace(".",",");if(nd.rows[d][k]!==v){nd.rows[d][k]=v;chg[d+"|"+k]=true}})});
+  var hol=days.filter(function(d){return set[d]&&holiday(d)});if(hol.length)warn.push("Jour férié : "+hol.map(dshort).join(", ")+". Vérifie s'il est ouvert ou fermé.");
+  (res.remarques||[]).slice(0,6).forEach(function(x){warn.push("L'IA signale : "+x)});
+  nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
+  ia.sum=(adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
+  drawNeeds()}
+function iaAct(a){var nd=S.nd;if(!nd)return false;
+  if(a==="ia-open"){nd.ia={stage:"pick",file:null,text:"",adapt:true,msg:"",warn:[]};drawNeeds();return true}
+  if(a==="ia-close"){nd.ia=null;drawNeeds();return true}
+  if(a==="ia-run"){iaRun();return true}
+  if(a==="ia-undo"){if(nd.ia&&nd.ia.backup)nd.rows=nd.ia.backup;nd.chg={};nd.ia=null;drawNeeds();toast("Import annulé.");return true}
+  return false}
+document.addEventListener("change",function(ev){var t=ev.target;if(!S.nd||!S.nd.ia||!t)return;
+  if(t.id==="ia-file"){S.nd.ia.file=t.files&&t.files[0]||null;S.nd.ia.msg="";drawNeeds()}
+  else if(t.id==="ia-adapt")S.nd.ia.adapt=t.checked});
+document.addEventListener("input",function(ev){var t=ev.target;if(S.nd&&S.nd.ia&&t&&t.id==="ia-text")S.nd.ia.text=t.value});
 function openFill(){
   var first=STEPS.filter(function(s){return remMonth(s[0])>1&&!S.fills.some(function(f){return f.step===s[0]})})[0];
   S.fill={step:first?first[0]:"CDP",use:{},h:{},m:{},j:{},prop:null,busy:false};drawFill();
@@ -1434,6 +1515,7 @@ document.addEventListener("click",function(ev){
   else if(a==="fillmenu")openFill();
   else if(a==="needs")openNeeds();
   else if(a==="needsave")saveNeeds(el);
+  else if(/^ia-/.test(a))iaAct(a);
   else if(a==="step"){S.fill.step=el.dataset.s;S.fill.prop=null;drawFill()}
   else if(a==="propose"){if(!S.fill.busy)runPropose()}
   else if(a==="fillgo")doFill(el);
