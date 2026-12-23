@@ -1023,8 +1023,8 @@ var IA_ERR={cle:"La clé de l'IA n'est pas réglée sur le serveur.",credit:"Cr�
 var JOURS=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
 function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
   var h='<div class="box" style="margin:8px 0;padding:10px;border:1px solid #b9cde4;border-radius:10px;background:#f3f8fd">';
-  if(ia.stage==="done"){h+='<b>Lu par l\'IA</b>'+(ia.sum?'<div class="small">'+ia.sum+"</div>":"");
-    if(ia.warn.length)h+='<div class="warn o" style="margin-top:6px">'+ia.warn.map(function(w){return"• "+w}).join("<br>")+"</div>";
+  if(ia.stage==="done"){h+='<b>Lu par l\'IA</b>'+(ia.sum?'<div class="small">'+esc(ia.sum)+"</div>":"");
+    if(ia.warn.length)h+='<div class="warn o" style="margin-top:6px">'+ia.warn.map(function(w){return"• "+esc(w)}).join("<br>")+"</div>";
     h+='<p class="small muted">Les cases changées sont en jaune. Vérifie, corrige si besoin, puis « Enregistrer les besoins » en bas. Rien n\'est enregistré avant.</p><div class="row"><button type="button" class="btn sm" data-act="ia-undo">Annuler l\'import</button><button type="button" class="btn sm" data-act="ia-open">Importer un autre document</button></div>';
     return h+"</div>"}
   var busy=ia.stage==="busy";
