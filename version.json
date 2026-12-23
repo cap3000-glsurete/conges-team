@@ -1,7 +1,8 @@
 {
-  "version": "2.4.3",
+  "version": "2.4.4",
   "date": "2026-12-23",
   "nouveautes": [
+    "Sécurité : l'outil qui lit les fichiers Excel passe à la version corrigée 0.20.3 (failles connues de l'ancienne version fermées).",
     "Sécurité : seul le propriétaire de l'appli peut nommer, modifier, bloquer ou réinitialiser un responsable ; son propre compte n'est modifiable par personne d'autre.",
     "Sécurité : toute connexion s'arrête après 15 min sans utilisation, sur tous les appareils et pour tout le monde (vérifié par le serveur).",
     "Code oublié : le responsable donne un code provisoire à 6 chiffres, valable 6 h et une seule fois ; l'agent choisit ensuite son code.",
