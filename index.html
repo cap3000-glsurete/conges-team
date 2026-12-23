@@ -380,7 +380,7 @@ function vMes(){
 }
 function vMgr(){
   var c=cfg();
-  var secs=[["dem","Demandes"],["rh","Envoi RH"],["eq","Équipe"],["cr","Critères"],["hi","Historique"]].concat(S.owner?[["jr","Journal"]]:[]);
+  var secs=[["dem","Demandes"],["rh","Envoi RH"],["eq","Équipe"],["cr","Critères"],["hi","Historique"]].concat(S.owner?[["jr","Administration"]]:[]);
   var h='<div class="seg">'+secs.map(function(s){return'<button data-act="sec" data-s="'+s[0]+'" aria-selected="'+(S.sec===s[0])+'">'+s[1]+"</button>"}).join("")+"</div>";
   if(S.sec==="dem"){
     var p=S.requests.filter(function(r){return r.status==="pending"}).sort(function(a,b){return(a.createdAt||"")<(b.createdAt||"")?-1:1});
@@ -422,7 +422,7 @@ function vMgr(){
     h+='<section class="card"><h3>Code d\'équipe</h3><p class="small muted">Demandé une fois sur chaque appareil. Si tu le changes, tout le monde devra saisir le nouveau.</p><label class="f">Nouveau code d\'équipe (6 caractères ou plus)<input type="text" id="c-team" autocomplete="off" spellcheck="false"></label><button class="btn" data-act="teamset" style="align-self:flex-start">Changer le code d\'équipe</button></section>';
     h+='<section class="card"><h3>Sauvegarde</h3><p class="small muted">Une copie complète est faite automatiquement chaque dimanche dans la base (les 12 dernières sont gardées). Tu peux aussi télécharger une copie sur ton téléphone ou ton PC, par exemple pour la ranger dans Proton Drive. Les codes des agents et le code d\'équipe n\'y figurent pas.</p><button class="btn" data-act="backup" style="align-self:flex-start">Télécharger une sauvegarde</button></section>';
   }else if(S.sec==="jr"&&S.owner){
-    h+=jrView();
+    h+='<section class="card"><h2>Administration</h2><p class="small muted">Réservé à toi. Sécurité des comptes (CongésTeam et planning) : tu reçois une alerte pour chaque nouvel appareil et chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h). Les connexions sont dans le journal ci-dessous, catégorie « Connexions ».</p><div class="row"><button class="btn danger" data-act="killall">Tout déconnecter (sauf cet appareil)</button><button class="btn" data-act="jrcat" data-c="connexion">Voir les connexions</button></div></section>'+jrView();
   }else{
     h+='<section class="card"><h2>Historique</h2>'+(S.hist.length?'<div class="list">'+S.hist.map(function(x){var r=reqBy(x.requestId),sx=x.swapId?(S.swaps||[]).filter(function(y){return y.id===x.swapId})[0]:null;return'<div class="item"><div><div class="t">'+esc(x.act)+(r?" · "+esc(aName(r.agentId)):"")+'</div><div class="small muted">'+(r?reqLine(r):sx?swapLine(sx):"")+(x.note?" · "+esc(x.note):"")+'</div></div><span class="small muted">'+fmtDT(x.at)+" · "+esc(x.by?aName(x.by):"")+"</span></div>"}).join("")+"</div>":'<p class="small muted">Rien pour le moment. Chaque demande, validation, refus et envoi RH est gardé ici.</p>')+"</section>";
   }
@@ -579,6 +579,8 @@ var A={
   sec:function(d){S.sec=d.s;S.draft=null;if(d.s==="jr")S.jr.done=false;render(true)},
   jrcat:function(d){S.jr.cat=d.c;render(true)},
   jrmore:function(){jrLoad(true)},
+  killall:function(d,el){if(!confirm("Déconnecter tous les appareils, sauf celui-ci ?\nChacun devra remettre son code (CongésTeam et planning)."))return;
+    el.disabled=true;call("ct_sessions_kill").then(function(j){el.disabled=false;if(!j)return;toast(j.n+" appareil(s) déconnecté(s).");S.jr.done=false;render(true)})},
   mon:function(d){var m=S.month[1]+(+d.d),y=S.month[0];if(m<0){m=11;y--}if(m>11){m=0;y++}S.month=[y,m];S.day=null;render(true)},
   day:function(d){S.day=d.iso;render(true)},
   close:function(){closeSheet()},

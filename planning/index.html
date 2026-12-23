@@ -543,10 +543,6 @@ function tags(a){var f=a.fill||{},t=[];
   if(f.tp)t.push("Temps partiel");if(a.pp)t.push("Pause payée");if(f.long&&f.p&&f.p.CDP)t.push("Journée longue CDP");if(f.alterne&&f.p&&f.p.SSIAP)t.push("Rotation SSIAP");
   DAYK.forEach(function(k){var l=f[k[0]];if(l&&l.length&&(!k[3]||(f.p&&f.p[k[3]])))t.push(DAYSHORT[k[0]]+" : "+daysTxt(l))});
   return t}
-function devTxt(ua){if(!ua)return"appareil inconnu";
-  var o=/Android/.test(ua)?"Android":/iPhone|iPad/.test(ua)?"iPhone/iPad":/Windows/.test(ua)?"Windows":/Mac OS/.test(ua)?"Mac":/Linux/.test(ua)?"Linux":"autre";
-  var b=/Edg\//.test(ua)?"Edge":/SamsungBrowser/.test(ua)?"Samsung Internet":/Firefox\//.test(ua)?"Firefox":/CriOS|Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"";
-  var m=ua.match(/Android [\d.]+; ([^;)]+)/);return o+(m&&m[1]&&m[1]!=="K"?" ("+m[1]+")":"")+(b?" · "+b:"")}
 function loadTeam(){
   if(S.teamLoading)return;S.teamLoading=true;
   if(DEMO){S.teamData={agents:S.agents.map(function(a,i){return{id:a.id,n:a.n,name:a.n,ordre:i+1,pp:!!a.pp,active:a.active!==false,fill:a.fill||{}}}),others:[],log:S.demoLog||[]};S.teamLoading=false;return}
@@ -569,8 +565,6 @@ function teamView(){
       '<div class="pchips">'+(ps.length?ps.map(function(k){return'<span class="pc" style="'+postStyle(k)+'">'+PNAME[k]+" <i>"+LVSHORT[f.p[k]]+"</i></span>"}).join(""):'<span class="muted small">Aucun poste : jamais posé par « Remplir le mois »</span>')+tags(a).map(function(t){return'<span class="tg">'+esc(t)+"</span>"}).join("")+"</div>"+
       '<div class="ed"><button type="button" class="btn sm" data-act="team-edit" data-id="'+esc(a.id)+'">Modifier</button></div></div>'}).join("")+"</div>";
   if(T.others&&T.others.length)h+='<div class="dsum"><b>Dans CongésTeam, pas encore dans le planning</b>'+T.others.map(function(o){return'<div class="row between lv"><span>'+esc(o.name)+(o.active===false?' <span class="muted small">(inactif)</span>':"")+'</span><button type="button" class="btn sm" data-act="team-add" data-id="'+esc(o.id)+'">Ajouter au planning</button></div>'}).join("")+"</div>";
-  h+='<details class="box"><summary>Connexions récentes (CongésTeam et planning)</summary><p class="muted small">Les 40 dernières, gardées 30 jours. Tu reçois une alerte pour chaque nouvel appareil et chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h). Une connexion que tu ne reconnais pas : coupe tout.</p><p><button class="btn" data-act="kill-all">Tout déconnecter (sauf cet appareil)</button></p>'+(T.logins&&T.logins.length?T.logins.map(function(l){var d=new Date(l.at);
-      return'<div class="lv"><i class="'+(l.ok?"ok":"no")+'">'+("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+"</i><b>"+esc(l.agent||"?")+"</b><span>"+(l.ok?"":'<b style="color:var(--red)">code faux</b> · ')+(l.nd?'<b style="color:var(--warn)">nouvel appareil</b> · ':"")+esc(devTxt(l.ua))+(l.ip?' <span class="muted">· '+esc(l.ip)+"</span>":"")+"</span></div>"}).join(""):'<p class="muted">Aucune connexion enregistrée pour l\'instant.</p>')+"</details>";
   h+='<details class="box"><summary>Derniers changements</summary>'+(T.log&&T.log.length?T.log.map(function(l){var d=new Date(l.at);
       return'<div class="lv"><i class="ok">'+("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+"</i><b>"+esc(l.agent||"Équipe")+"</b><span>"+esc(logTxt(l))+(l.by?' <span class="muted">· par '+esc(l.by)+"</span>":"")+"</span></div>"}).join(""):'<p class="muted">Aucun changement pour l\'instant.</p>')+"</details>";
   return h;
@@ -1458,8 +1452,6 @@ document.addEventListener("click",function(ev){
   else if(a==="team-edit")openAgent(el.dataset.id);
   else if(a==="team-mv")moveAgent(el.dataset.id,+el.dataset.dir);
   else if(a==="team-add")addAgent(el.dataset.id,el);
-  else if(a==="kill-all"){if(!confirm("Déconnecter tous les appareils, sauf celui-ci ?\nChacun devra remettre son code (CongésTeam et planning)."))return;
-    el.disabled=true;call("ct_sessions_kill",{}).then(function(j){el.disabled=false;if(!j)return;toast(j.n+" appareil(s) déconnecté(s).");loadTeam()})}
   else if(a==="ag-post"){var g=S.ag;if(+el.dataset.v)g.p[el.dataset.p]=+el.dataset.v;else delete g.p[el.dataset.p];drawAgent()}
   else if(a==="ag-day"){var g2=S.ag,l=g2[el.dataset.k],dd=+el.dataset.d,ix=l.indexOf(dd);if(ix>=0)l.splice(ix,1);else{l.push(dd);l.sort()}drawAgent()}
   else if(a==="ag-save")saveAgent();
