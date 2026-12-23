@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.10">
+<meta name="app-version" content="2.4.11">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -193,7 +193,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.10"></script>
+<script src="../version.js?v=2.4.11"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -800,11 +800,11 @@ function proposeOnce(step,opts,order){
     return true;
   }
   /* null when it cannot be placed without a red alert or beyond the max */
-  function tryShift(a,d,p,s,e,rank){
+  function tryShift(a,d,p,s,e,rank,pm){
     if(opts.use[a.id]===false||!free(a,d))return null;
     /* trame A/B des deux SSIAP principaux : imposée, jamais l'inverse ; le trou éventuel est signalé */
     if(a.fill.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){var mp0=abMorning(monday(d));if(mp0&&(s==="07:00")!==(a.id===mp0))return null}
-    var o=build(a.id,d,{k:"VAC",p:p,s:s,e:e});if(!o||typeof o==="string")return null;
+    var o=build(a.id,d,{k:"VAC",p:p,s:s,e:e,pm:pm});if(!o||typeof o==="string")return null;
     var k=a.id+"|"+d,cap=opts.h[a.id];
     /* le max est un plafond : jamais dépassé, pas de marge ; vide = libre (décidé le 21/12) */
     if(cap!=null&&(cap<=0||hours[a.id]+o.h>cap+0.01))return null;
@@ -836,12 +836,12 @@ function proposeOnce(step,opts,order){
       if(a.id===opt.not)return;
       var rank=opt.rank?opt.rank(a):a.fill.p[step];if(!rank)return;
       if(step==="CDP"&&s==="07:00"&&a.fill.ouvre&&a.fill.ouvre.indexOf(dow(d))<0)return;
-      var c=tryShift(a,d,p,s,e,rank);if(c&&(!out||c.score<out.score))out=c});
+      var c=tryShift(a,d,p,s,e,rank,opt.pm);if(c&&(!out||c.score<out.score))out=c});
     return out;
   }
   function place(c){
     var k=c.a.id+"|"+c.d,was=work[k]||null;hours[c.a.id]+=c.o.h-(was?was.h:0);work[k]=c.o;own[c.a.id][k]=c.o;delete redCache[c.a.id];
-    added.push({a:c.a.id,d:c.d,s:c.o.s,e:c.o.e,p:c.o.p,h:c.o.h,was:was});
+    added.push({a:c.a.id,d:c.d,s:c.o.s,e:c.o.e,p:c.o.p,h:c.o.h,pm:c.o.pm,was:was});
   }
   /* rank of a person for a vacation of this step (a camera closing in the CDP step needs a CDP who also does camera) */
   function rankFor(a,x){if(step==="CDP"&&x.p==="CAM")return a.fill.long||!a.fill.p.CDP||!a.fill.p.CAM?0:a.fill.p.CDP>1?2:1;return(a.fill.p&&a.fill.p[x.p])||0}
@@ -857,7 +857,7 @@ function proposeOnce(step,opts,order){
           if(x.a===r.id)return;var g=agent(x.a);if(!g)return;
           var rr=rankFor(r,x),rd=rankFor(g,x);if(!rr||(rd&&rr>rd))return;
           if(x.p==="CDP"&&x.s==="07:00"&&r.fill.ouvre&&r.fill.ouvre.indexOf(dow(x.d))<0)return;
-          var c=tryShift(r,x.d,x.p,x.s,x.e,rr);if(!c)return;
+          var c=tryShift(r,x.d,x.p,x.s,x.e,rr,x.pm);if(!c)return;
           var hd=hours[x.a]-x.h+(x.was?x.was.h:0),loss=gap(x.a,hd)-gap(x.a,hours[x.a]),win=gap(r.id,hours[r.id])-gap(r.id,hours[r.id]+c.o.h),net=win-loss;
           if(net<0.01)return;var left=hd-(opts.m[x.a]||0);
           if(!go||net>go.net+0.001||(Math.abs(net-go.net)<0.001&&(left>go.left+0.001||(Math.abs(left-go.left)<0.001&&c.score<go.c.score))))go={n:n,x:x,c:c,net:net,left:left}});
@@ -875,6 +875,16 @@ function proposeOnce(step,opts,order){
   order.forEach(function(d){
     var r=rem(d);if(!r)return;
     var n=S.need[d],sun=dow(d)===6,sat=dow(d)===5,eve=/12-(24|31)$/.test(d),late=n.cdp>11;
+    /* la commande donne les horaires : on pose ceux-là, moins les vacations déjà posées aux mêmes heures */
+    var hk={CDP:"cdp",SSIAP:"ssiap",PTX:"ptx",ADS:"ads",CAM:"cam",PREVOL:"prevol"}[step],L=n.hor&&n.hor[hk];
+    if(L){
+      var done=S.agents.map(function(a){return work[a.id+"|"+d]}).filter(function(x){return x&&x.k==="VAC"&&!x.hb&&x.p===step}),left=r[step];
+      L.forEach(function(v){for(var i=0;i<v.n;i++){
+        var j=done.findIndex(function(x){return x.s===v.s&&x.e===v.e});if(j>=0){done.splice(j,1);continue}
+        var h=vacHours({s:v.s,e:v.e,p:v.p,n:1});if(left<h*0.6)continue;
+        if(one(d,step,v.s,v.e,{pm:v.p}))left-=h}});
+      return;
+    }
     if(step==="CDP"){
       var q=r.CDP;if(q<1.5)return;
       if(eve){one(d,"CDP","07:00","18:30");return}
@@ -953,13 +963,23 @@ function propose(step,opts){
   return out;
 }
 
+/* Horaires écrits dans la commande du client : {ads:[{s,e,p,n}]}. « Remplir le mois » les reprend à la place des horaires habituels.
+   On ne les garde que s'ils font toujours le même total que le chiffre du jour (un chiffre corrigé à la main les efface). */
+var HP={ads:"ADS",cam:"CAM",cdp:"CDP",ptx:"PTX",ssiap:"SSIAP",prevol:"PREVOL"};
+var HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
+function vacHours(v){var d=toMin(v.e)-toMin(v.s);if(d<=0)d+=1440;return(d-v.p)/60*v.n}
+function horKeep(h,vals){var out={},n=0;if(!h)return null;
+  Object.keys(HP).forEach(function(k){var L=h[k];if(L&&L.length&&Math.abs(L.reduce(function(a,v){return a+vacHours(v)},0)-vals[k])<0.011){out[k]=L;n++}});
+  return n?out:null}
+function horTxt(L){return L.map(function(v){return(v.n>1?v.n+" × ":"")+v.s+"–"+v.e+(v.p?" (pause "+pauseTxt(v.p)+")":" (sans pause)")}).join(" + ")}
 /* Besoins du mois : tableau à remplir, corriger ou coller depuis Excel */
 var NK=["ads","cam","cdp","ptx","ssiap","prevol"],NL=["ADS","Caméra","Chef de poste","Pointeau","SSIAP","dont prévol"];
 function parseN(v){var t=String(v==null?"":v).trim().replace(/\s/g,"").replace(",",".");if(t==="")return 0;if(!/^\d{1,3}(\.\d{1,2})?$/.test(t))return null;return+t}
 function openNeeds(){
   var rows={};
   monthDays(S.month).forEach(function(d){var n=S.need[d]||{},r={};NK.forEach(function(k){r[k]=n[k]?String(n[k]).replace(".",","):""});rows[d]=r});
-  S.nd={rows:rows,tot:{}};drawNeeds();
+  var hor={};monthDays(S.month).forEach(function(d){var n=S.need[d];if(n&&n.hor)hor[d]=n.hor});
+  S.nd={rows:rows,tot:{},hor:hor};drawNeeds();
 }
 function ndTotals(){
   var t={};NK.forEach(function(k){t[k]=0});
@@ -1004,9 +1024,9 @@ function readNeeds(el){
 }
 function saveNeeds(el){
   var nd=S.nd,rows=[],bad=null;if(!nd)return;
-  monthDays(S.month).forEach(function(d){var o={d:d};NK.forEach(function(k,i){var v=parseN(nd.rows[d][k]);if(v===null)bad=bad||dshort(d)+" · "+NL[i];o[k]=v});rows.push(o)});
+  monthDays(S.month).forEach(function(d){var o={d:d};NK.forEach(function(k,i){var v=parseN(nd.rows[d][k]);if(v===null)bad=bad||dshort(d)+" · "+NL[i];o[k]=v});var hr=horKeep(nd.hor[d],o);if(hr)o.hor=hr;rows.push(o)});
   if(bad){toast("Chiffre incorrect : "+bad+".");return}
-  if(DEMO){rows.forEach(function(o){S.need[o.d]={ads:o.ads,cam:o.cam,cdp:o.cdp,ptx:o.ptx,ssiap:o.ssiap,prevol:o.prevol}});closeEditor();render();toast("Besoins enregistrés (essai).");return}
+  if(DEMO){rows.forEach(function(o){S.need[o.d]={ads:o.ads,cam:o.cam,cdp:o.cdp,ptx:o.ptx,ssiap:o.ssiap,prevol:o.prevol,hor:o.hor||null}});closeEditor();render();toast("Besoins enregistrés (essai).");return}
   el.disabled=true;
   call("ct_plan_need",{p_month:S.month,p_rows:rows}).then(function(j){el.disabled=false;if(j){apply(j);closeEditor();render();toast("Besoins enregistrés.")}});
 }
@@ -1088,7 +1108,7 @@ function iaMap(){var ia=S.nd.ia,res=ia.res,chosen={};
   res.colonnes=(res.colonnes||[]).filter(function(c){return c.poste!=="inconnu"||!chosen[c.nom]});
   Object.keys(chosen).forEach(function(nm){res.colonnes.push({nom:nm,poste:chosen[nm]})});
   res.totaux_document={};iaApply(res)}
-function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={},before=JSON.parse(JSON.stringify(nd.rows));
+function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={},before={rows:JSON.parse(JSON.stringify(nd.rows)),hor:Object.assign({},nd.hor)};
   var cols=(res.colonnes||[]),have={};cols.forEach(function(c){if(NK.indexOf(c.poste)>=0)have[c.poste]=true});
   NK.forEach(function(k){if((res.lignes||[]).some(function(r){return r[k]!=null}))have[k]=true});
   var unk=cols.filter(function(c){return c.poste==="inconnu"}).map(function(c){return"« "+c.nom+" »"});
@@ -1117,12 +1137,27 @@ function iaApply(res){var nd=S.nd,ia=nd.ia,days=monthDays(S.month),warn=[],chg={
   if(ia.replace)days.forEach(function(d){NK.forEach(function(k){if(set[d]&&keys.indexOf(k)>=0)return;if(nd.rows[d][k]!==""){nd.rows[d][k]="";chg[d+"|"+k]=true}})});
   var n=0;days.forEach(function(d){var r=set[d];if(!r)return;n++;
     keys.forEach(function(k){var v=r[k]==null?"":String(r[k]).replace(".",",");if(nd.rows[d][k]!==v){nd.rows[d][k]=v;chg[d+"|"+k]=true}})});
+  /* horaires de début et de fin, seulement s'ils sont écrits dans la commande */
+  var seen={},bad={};
+  days.forEach(function(d){var r=set[d],h={};
+    if(!r){if(ia.replace)delete nd.hor[d];return}
+    if(!ia.replace&&nd.hor[d])h=Object.assign({},nd.hor[d]);
+    keys.forEach(function(k){delete h[k];
+      var L=(r.vacations||[]).filter(function(v){return v.poste===k&&HHMM.test(v.debut||"")&&HHMM.test(v.fin||"")&&v.debut!==v.fin}).map(function(v){
+        return{s:v.debut,e:v.fin,p:v.pause_minutes==null?defPause(HP[k],v.debut,v.fin):Math.max(0,Math.round(+v.pause_minutes||0)),n:Math.max(1,Math.min(20,Math.round(+v.effectif||1)))}});
+      if(!L.length)return;
+      if(Math.abs(L.reduce(function(a,v){return a+vacHours(v)},0)-iaVal(r[k]))>0.011){bad[k]=true;return}
+      h[k]=L;(seen[k]=seen[k]||{})[horTxt(L)]=1});
+    if(Object.keys(h).length)nd.hor[d]=h;else delete nd.hor[d]});
+  Object.keys(bad).forEach(function(k){warn.push(NL[NK.indexOf(k)]+" : les horaires écrits ne font pas le même total que les heures, ils ne sont pas repris pour ces jours.")});
+  var hor=Object.keys(seen).map(function(k){var t=Object.keys(seen[k]);return NL[NK.indexOf(k)].replace(/^dont /,"")+" "+(t.length>3?"selon le jour":t.join(" ou "))});
   var hol=days.filter(function(d){return set[d]&&holiday(d)});if(hol.length)warn.push("Jour férié : "+hol.map(dshort).join(", ")+". Vérifie s'il est ouvert ou fermé.");
   (res.remarques||[]).slice(0,6).forEach(function(x){warn.push("L'IA signale : "+x)});
   nd.chg=chg;ia.backup=before;ia.stage="done";ia.warn=warn;
   if(have.ads&&!have.prevol&&!week)iaPrevol(days.filter(function(d){return set[d]}));
   ia.sum=(week?"Semaine type (sans dates) appliquée à tout le mois de "+monthName(S.month)+".":adapt?"Tableau de "+monthName(src)+" "+src.slice(0,4)+" calé sur "+monthName(S.month)+", jour de semaine pour jour de semaine.":"Jours de "+monthName(S.month)+" repris tels quels.")+" "+n+" jour"+(n>1?"s":"")+" rempli"+(n>1?"s":"")+", "+Object.keys(chg).length+" case"+(Object.keys(chg).length>1?"s":"")+" changée"+(Object.keys(chg).length>1?"s":"")+".";
   var tm=ndTotals();ia.sum+=" Total du mois : "+keys.map(function(k){return NL[NK.indexOf(k)].replace(/^dont /,"")+" "+num(tm[k])+" h"}).join(", ")+".";
+  if(hor.length)ia.sum+=" Horaires repris de la commande : "+hor.join(" ; ")+". « Remplir le mois » les utilisera.";
   drawNeeds()}
 /* Le prévol est compris dans les heures ADS et la fiche de la direction ne le détaille pas :
    on reprend le prévol du mois précédent enregistré, jour de semaine pour jour de semaine. */
@@ -1142,9 +1177,9 @@ function iaAct(a){var nd=S.nd;if(!nd)return false;
   if(a==="ia-close"){nd.ia=null;drawNeeds();return true}
   if(a==="ia-run"){iaRun();return true}
   if(a==="ia-map"){iaMap();return true}
-  if(a==="ia-clear"){if(!nd.cleared)nd.cleared=JSON.parse(JSON.stringify(nd.rows));monthDays(S.month).forEach(function(d){NK.forEach(function(k){nd.rows[d][k]=""})});nd.chg={};nd.ia=null;drawNeeds();return true}
-  if(a==="ia-unclear"){if(nd.cleared)nd.rows=nd.cleared;nd.cleared=null;nd.chg={};nd.ia=null;drawNeeds();return true}
-  if(a==="ia-undo"){if(nd.ia&&nd.ia.backup)nd.rows=nd.ia.backup;nd.chg={};nd.ia=null;drawNeeds();toast("Import annulé.");return true}
+  if(a==="ia-clear"){if(!nd.cleared)nd.cleared={rows:JSON.parse(JSON.stringify(nd.rows)),hor:nd.hor};nd.hor={};monthDays(S.month).forEach(function(d){NK.forEach(function(k){nd.rows[d][k]=""})});nd.chg={};nd.ia=null;drawNeeds();return true}
+  if(a==="ia-unclear"){if(nd.cleared){nd.rows=nd.cleared.rows;nd.hor=nd.cleared.hor}nd.cleared=null;nd.chg={};nd.ia=null;drawNeeds();return true}
+  if(a==="ia-undo"){if(nd.ia&&nd.ia.backup){nd.rows=nd.ia.backup.rows;nd.hor=nd.ia.backup.hor}nd.chg={};nd.ia=null;drawNeeds();toast("Import annulé.");return true}
   return false}
 document.addEventListener("change",function(ev){var t=ev.target;if(!S.nd||!S.nd.ia||!t)return;
   if(t.id==="ia-file"){S.nd.ia.file=t.files&&t.files[0]||null;S.nd.ia.msg="";drawNeeds()}
@@ -1161,7 +1196,7 @@ function postPosted(post){return monthDays(S.month).reduce(function(t,d){var r=d
 /* hours of a proposal, split between the post being filled and the rest */
 function propSplit(p){
   var main=0,other=0;
-  p.cells.forEach(function(c){var o=build(c.a,c.d,{k:"VAC",p:c.p,s:c.s,e:c.e});if(!o||typeof o==="string")return;
+  p.cells.forEach(function(c){var o=build(c.a,c.d,{k:"VAC",p:c.p,s:c.s,e:c.e,pm:c.pm});if(!o||typeof o==="string")return;
     var h=counted(o,agent(c.a)),x=o.p2==="CDP"&&p.step==="CDP"?1.5:0;
     if(c.p===p.step)main+=h;else{main+=x;other+=h-x}});
   return{main:main,other:other};
@@ -1235,10 +1270,10 @@ function saveCibles(){
 }
 function doFill(btn){
   var f=S.fill,p=f.prop,month=S.month;if(!p||!p.cells.length)return;btn.disabled=true;
-  var cells=p.cells.map(function(c){return{a:c.a,d:c.d,s:c.s,e:c.e,p:c.p}}),c=cibles();
+  var cells=p.cells.map(function(c){return{a:c.a,d:c.d,s:c.s,e:c.e,p:c.p,pm:c.pm}}),c=cibles();
   function done(n,skipped){if(S.fill===f){f.prop=null;drawFill()}render();toast(n+" vacation"+(n>1?"s":"")+" posée"+(n>1?"s":"")+(skipped?" · "+skipped+" case(s) déjà prise(s), laissée(s)":"")+(DEMO?" (essai)":"")+".")}
   if(DEMO){
-    var rec=[];cells.forEach(function(x){var k=x.a+"|"+x.d,prev=demoStore.cells[k]||null,o=build(x.a,x.d,{k:"VAC",s:x.s,e:x.e,p:x.p});demoStore.cells[k]=o;S.cells[k]=o;rec.push({k:k,prev:prev,o:o})});
+    var rec=[];cells.forEach(function(x){var k=x.a+"|"+x.d,prev=demoStore.cells[k]||null,o=build(x.a,x.d,{k:"VAC",s:x.s,e:x.e,p:x.p,pm:x.pm});demoStore.cells[k]=o;S.cells[k]=o;rec.push({k:k,prev:prev,o:o})});
     demoStore.fills.unshift({id:++demoStore.seq,month:month,step:p.step,n:rec.length,cells:rec});demoStore.cibles[month]=c;S.cibles=c;S.fills=demoStore.fills.filter(function(x){return x.month===month});
     return done(rec.length,0);
   }
@@ -1400,7 +1435,7 @@ function call(fn,args){args.p_token=S.token;
     function(){toast("Connexion impossible : rien n'a été enregistré. Réessaie.");return null})}
 function apply(data){
   S.agents=data.agents;S.cells={};data.shifts.forEach(function(s){s.h=+s.h;s.pm=+s.pm;S.cells[s.a+"|"+s.d]=s});
-  S.need={};data.need.forEach(function(n){var o={};["ads","cam","cdp","ptx","ssiap","prevol"].forEach(function(k){o[k]=+n[k]||0});S.need[n.d]=o});
+  S.need={};data.need.forEach(function(n){var o={};["ads","cam","cdp","ptx","ssiap","prevol"].forEach(function(k){o[k]=+n[k]||0});o.hor=n.hor||null;S.need[n.d]=o});
   S.ok={};(data.ok||[]).forEach(function(k){S.ok[k]=1});
   S.opened=!!data.opened;S.fills=data.fills||[];S.cibles=data.cibles||{};S.prev=data.prev||{};S.swaps=data.swaps||[];S.absList=data.abs||[];S.abs={};
   var rank={approved:3,pending:2,cancelled:1};

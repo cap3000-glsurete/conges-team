@@ -64,13 +64,29 @@ const TOOL = {
             jour: { type: "string", enum: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] },
             note: { type: ["string", "null"], description: "Texte à côté du jour (horaires d'ouverture, mention particulière)." },
             ads: POSTE, cam: POSTE, cdp: POSTE, ptx: POSTE, ssiap: POSTE, prevol: POSTE,
+            vacations: {
+              type: "array",
+              description: "Vacations des agents avec leurs heures de début et de fin, seulement si elles sont écrites dans le document. Sinon tableau vide.",
+              items: {
+                type: "object",
+                properties: {
+                  poste: { type: "string", enum: ["ads", "cam", "cdp", "ptx", "ssiap", "prevol"] },
+                  debut: { type: "string", description: "HH:MM" },
+                  fin: { type: "string", description: "HH:MM" },
+                  pause_minutes: { type: ["number", "null"] },
+                  effectif: { type: "number" },
+                },
+                required: ["poste", "debut", "fin", "pause_minutes", "effectif"],
+                additionalProperties: false,
+              },
+            },
             autres: {
               type: "array",
               description: "Heures des colonnes de poste 'inconnu'.",
               items: { type: "object", properties: { nom: { type: "string" }, heures: { type: "number" } }, required: ["nom", "heures"], additionalProperties: false },
             },
           },
-          required: ["date", "jour", "note", "ads", "cam", "cdp", "ptx", "ssiap", "prevol", "autres"],
+          required: ["date", "jour", "note", "ads", "cam", "cdp", "ptx", "ssiap", "prevol", "autres", "vacations"],
           additionalProperties: false,
         },
       },
@@ -97,6 +113,9 @@ Semaine type (jours sans date) : une ligne par jour de la semaine, date = null, 
 Remplis toujours « colonnes » avec chaque poste dont tu donnes des heures (nom = le mot du document, par exemple « APS »).
 Correspondance des postes : ADS / APS / agent de sécurité / agent de prévention et de sécurité → ads ; caméra / vidéo / PC → cam ; chef de poste / CDP → cdp ;
 pointeau / point / ronde → ptx ; SSIAP → ssiap ; prévol / prévention vol → prevol ; tout autre poste → inconnu.
+Horaires : quand le document écrit le début et la fin des vacations (ex. « ADS 10h-20h »), mets-les dans « vacations » de chaque jour concerné,
+avec l'effectif (1 par défaut) et la pause en minutes : celle écrite, ou la différence entre l'amplitude et les heures nettes écrites, sinon null.
+Des horaires d'ouverture d'un magasin ou d'un site ne sont pas des vacations : ne les mets pas. N'invente jamais d'horaires.
 Case vide → null (pas 0). Une virgule est un séparateur décimal (13,25 = 13.25).
 Si l'image est coupée en plusieurs morceaux qui se chevauchent, ne compte chaque jour qu'une fois.
 Si une ligne est écrasée ou illisible, ne l'invente pas : signale-la dans remarques.
