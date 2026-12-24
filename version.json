@@ -1,11 +1,8 @@
 {
-  "version": "2.4.13",
+  "version": "2.4.14",
   "date": "2026-12-24",
   "nouveautes": [
-    "Import par l'IA : le prévol n'est plus ajouté s'il n'est pas écrit dans le document (case à cocher pour la fiche de la direction).",
-    "Administration : « Revenir à une copie d'un mois » (besoins ou planning), sans toucher aux règles ni aux comptes.",
-    "Besoins : l'import retient les horaires écrits dans la commande, et « Remplir le mois » les utilise.",
-    "Le numéro de version affiché est bien celui de la page ouverte.",
-    "Mise à jour automatique corrigée : à l'ouverture, au retour dans l'appli et à la connexion, la nouvelle version se charge toute seule si rien n'est en cours."
+    "Équipe → Modifier : disponibilités du mois (journée, matin, après-midi ou non), reprises par « Remplir le mois »",
+    "Équipe → Modifier : bouton pour retirer les vacations du mois d'un seul agent"
   ]
 }

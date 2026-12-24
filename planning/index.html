@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.13">
+<meta name="app-version" content="2.4.14">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -165,6 +165,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 .cell.drop{outline:2px dashed #2bb3a6;outline-offset:-3px}
 .cell.over{outline:3px solid #138a4b;outline-offset:-3px;box-shadow:0 0 0 3px rgba(19,138,75,.35)}
 .cell.busy{opacity:.5}
+.days.av span{text-align:center}.days.av button{font-size:11px}.days.av .av-j{background:#C6E0B4;color:#1f2d17}.days.av .av-m,.days.av .av-a{background:#FFF2CC;color:#3d3414}.days.av .av-x{opacity:.55}
 /* Réglages équipe */
 .page .j-team{background:#fdeccf;border:2px solid #d08a1e;color:#8a5200}
 .page .j-team[aria-pressed="true"]{background:#c27a12;border-color:#c27a12;color:#fff}
@@ -193,7 +194,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.13"></script>
+<script src="../version.js?v=2.4.14"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -326,6 +327,8 @@ function computeAlerts(cells){
         if(c<5.999)push("court","r",ag.id,[d],num(c),"Vacation de "+hh(c)+" : minimum 6 h.");
         if(!s.p&&!s.hb)push("poste","o",ag.id,[d],"-","Vacation sans poste : elle n'est pas comptée dans le besoin.");
         if(ag.fill&&ag.fill.indispo&&ag.fill.indispo.indexOf(dow(d))>=0)push("indispo","o",ag.id,[d],"-","Vacation un "+DOW[dow(d)]+", jour où l'agent est indisponible chaque semaine (Réglages équipe).");
+        var at=d.slice(0,7)===S.month?avTxt(ag.id):"";
+        if(at){var av=dayAv(ag.fill&&ag.fill.tp,at,+d.slice(8));if(!avFits(av,s.s,s.e,avLim(ag.id)))push("dispo","o",ag.id,[d],s.s+s.e+av,"Vacation "+s.s+"–"+s.e+" hors de ses disponibilités du mois ("+(av==="x"?"pas disponible":av==="m"?"matin seulement":"après-midi seulement")+").")}
       }else last=s.k==="FOR"?null:last;
       if(s.prot&&(s.k==="VAC"||s.k==="FOR"||s.k==="CP"))push("prot","o",ag.id,[d],s.k+(s.s||""),(s.k==="CP"?"CP":"Vacation")+" sur une indispo protégée : à changer seulement avec son accord.");
     });
@@ -589,7 +592,45 @@ function logTxt(l){
 function openAgent(id){
   var a=S.teamData.agents.filter(function(x){return x.id===id})[0];if(!a)return;var f=a.fill||{};
   S.ag={id:id,name:a.name,n:a.n,pp:!!a.pp,p:Object.assign({},f.p||{}),tp:!!f.tp,long:!!f.long,alterne:!!f.alterne,indispo:(f.indispo||[]).slice(),repos:(f.repos||[]).slice(),ouvre:(f.ouvre||[]).slice(),garde:(f.garde||[]).slice(),busy:false};
+  S.ag.lim=avLim(id);S.ag.av=avRead(S.ag.tp);S.ag.avDirty=false;S.ag.clr=false;
   drawAgent();var x=document.getElementById("ag-n");if(x)x.focus();
+}
+function avRead(tp){var t=avTxt(S.ag.id);return monthDays(S.month).map(function(d){return dayAv(tp,t,+d.slice(8))})}
+function avWrite(g){
+  if(g.av.every(function(v){return v==="j"}))return g.tp?"tous":"";
+  return g.av.map(function(v,i){return g.tp?(v==="x"?"":(i+1)+(v==="j"?"":v)):(v==="j"?"":(i+1)+v)}).filter(Boolean).join(" ");
+}
+function agVacs(){return monthDays(S.month).filter(function(d){var c=S.cells[S.ag.id+"|"+d];return c&&c.k==="VAC"&&!c.virt}).length}
+function avHtml(g){
+  var name=cap(monthName(S.month))+" "+S.month.slice(0,4),n=agVacs();
+  var h='<div><b>Disponibilités : '+name+"</b>";
+  if(!S.opened)return h+'<div class="muted small">'+name+" n'est pas encore ouvert : fais « Nouveau mois » d'abord (mois choisi en haut).</div></div>";
+  var first=dow(S.month+"-01");
+  h+='<div class="muted small">Touche un jour pour changer : journée → matin → après-midi → non. « Remplir le mois » les reprend. Autre mois : ‹ › en haut.</div><div class="days av">'+
+    DOW.map(function(x){return'<span class="muted small">'+x.charAt(0).toUpperCase()+"</span>"}).join("")+new Array(first+1).join("<span></span>")+
+    g.av.map(function(v,i){return'<button type="button" class="av-'+v+'" data-act="ag-av" data-i="'+i+'" aria-label="Le '+(i+1)+" : "+AVN[v]+'"><b>'+(i+1)+"</b>"+AVN[v]+"</button>"}).join("")+"</div>"+
+    '<div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="ag-avall" data-v="j">Tout disponible</button><button type="button" class="btn sm" data-act="ag-avall" data-v="x">Tout non</button></div>'+
+    '<div class="grid2"><label class="f">Matin : fini au plus tard à<input type="time" id="ag-lm" value="'+esc(g.lim.m)+'"></label><label class="f">Après-midi : commence dès<input type="time" id="ag-la" value="'+esc(g.lim.a)+'"></label></div>';
+  if(n)h+='<button type="button" class="btn" data-act="ag-clear" style="margin-top:6px">'+(g.clr?"Confirmer : retirer "+n+" vacation"+(n>1?"s":""):"Retirer ses vacations du mois ("+n+")")+"</button>"+
+    (g.clr?'<div class="muted small">Seulement cet agent, seulement ce mois. Les CP, repos et formations restent. Retour possible dans Administration (copies du mois).</div>':"");
+  return h+"</div>";
+}
+function clearAgent(){
+  var g=S.ag;if(!g||g.busy||!S.opened)return;if(!g.clr){g.clr=true;drawAgent();return}
+  var month=S.month;
+  function done(n){g.busy=false;g.clr=false;if(S.ag===g)drawAgent();render();toast(n+" vacation"+(n>1?"s":"")+" retirée"+(n>1?"s":"")+".")}
+  if(DEMO){var n=0;monthDays(month).forEach(function(d){var k=g.id+"|"+d;if(S.cells[k]&&S.cells[k].k==="VAC"&&!S.cells[k].virt){delete S.cells[k];delete demoStore.cells[k];n++}});return done(n)}
+  g.busy=true;drawAgent();
+  call("ct_plan_clear_agent",{p_month:month,p_agent:g.id}).then(function(j){if(!j){g.busy=false;if(S.ag===g)drawAgent();return}if(month===S.month)apply(j);done(j.removed)});
+}
+/* les dispos sont gardées avec le mois (comme les min et max) */
+function saveAv(g,month){
+  var j=Object.assign({},S.cibles.j),jh=Object.assign({},S.cibles.jh),t=avWrite(g);
+  if(t)j[g.id]=t;else delete j[g.id];
+  if(g.lim.m===AVLIM.m&&g.lim.a===AVLIM.a)delete jh[g.id];else jh[g.id]={m:g.lim.m,a:g.lim.a};
+  var c=Object.assign({},S.cibles,{j:j,jh:jh});
+  if(DEMO){demoStore.cibles[month]=c;S.cibles=c;render();return Promise.resolve(true)}
+  return call("ct_plan_fill",{p_month:month,p_step:"ADS",p_cells:[],p_cibles:{j:j,jh:jh}}).then(function(r){if(r&&month===S.month){S.cibles=r.cibles||{};render()}return!!r});
 }
 function agWarn(){
   var g=S.ag,w=[],T=S.teamData;
@@ -610,8 +651,9 @@ function drawAgent(){
     POSTS.map(function(p){var v=g.p[p[0]]||0;return'<div class="prow"><span><span class="sw" style="background:'+p[2]+'"></span><b>'+p[1]+'</b></span><div class="seg" role="group" aria-label="'+p[1]+'">'+LEVELS.map(function(l){return'<button type="button" data-act="ag-post" data-p="'+p[0]+'" data-v="'+l[0]+'" aria-pressed="'+(v===l[0])+'">'+l[1]+"</button>"}).join("")+"</div></div>"}).join("")+"</div>";
   h+='<div><b>Jours</b>'+DAYK.map(function(k){if(k[3]&&!g.p[k[3]])return"";
     return'<div class="dblk"><b>'+k[1]+'</b><div class="muted small">'+k[2]+'</div><div class="dch">'+DOW.map(function(dn,i){return'<button type="button" data-act="ag-day" data-k="'+k[0]+'" data-d="'+i+'" aria-pressed="'+(g[k[0]].indexOf(i)>=0)+'" title="'+dn+'" aria-label="'+k[1]+" "+dn+'">'+dn.charAt(0).toUpperCase()+"</button>"}).join("")+"</div></div>"}).join("")+"</div>";
+  h+=avHtml(g);
   h+='<div><b>Options</b>'+
-    '<label class="c"><input type="checkbox" id="ag-tp"'+(g.tp?" checked":"")+'> Temps partiel : posé seulement sur ses jours dispo, tapés chaque mois dans « Remplir le mois »</label>'+
+    '<label class="c"><input type="checkbox" id="ag-tp"'+(g.tp?" checked":"")+'> Temps partiel : posé seulement sur les jours dispo saisis pour le mois</label>'+
     '<label class="c"><input type="checkbox" id="ag-pp"'+(g.pp?" checked":"")+'> Pause payée : elle compte pour le besoin et pour les limites légales</label>'+
     (g.p.CDP?'<label class="c"><input type="checkbox" id="ag-long"'+(g.long?" checked":"")+'> Fait les journées longues de chef de poste (07:00–19:00)</label>':"")+
     (g.p.SSIAP?'<label class="c"><input type="checkbox" id="ag-alt"'+(g.alterne?" checked":"")+'> Rotation SSIAP : matin une semaine, après-midi la suivante (à deux)</label>':"")+"</div>";
@@ -622,7 +664,7 @@ function drawAgent(){
 }
 function readAgent(el){
   var g=S.ag;if(!g)return false;
-  if(el.id==="ag-n")g.n=el.value;else if(el.id==="ag-tp")g.tp=el.checked;else if(el.id==="ag-pp")g.pp=el.checked;else if(el.id==="ag-long")g.long=el.checked;else if(el.id==="ag-alt")g.alterne=el.checked;else return false;
+  if(el.id==="ag-n")g.n=el.value;else if(el.id==="ag-tp"){g.tp=el.checked;if(!g.avDirty)g.av=avRead(g.tp);drawAgent()}else if(el.id==="ag-lm"){g.lim.m=el.value||AVLIM.m;g.avDirty=true}else if(el.id==="ag-la"){g.lim.a=el.value||AVLIM.a;g.avDirty=true}else if(el.id==="ag-pp")g.pp=el.checked;else if(el.id==="ag-long")g.long=el.checked;else if(el.id==="ag-alt")g.alterne=el.checked;else return false;
   var w=document.getElementById("agw");if(w)w.innerHTML=agWarn().map(function(t){return'<div class="warn o">'+esc(t)+"</div>"}).join("");
   return true;
 }
@@ -633,7 +675,9 @@ function saveAgent(){
   var p={};KEYS.forEach(function(k){if(g.p[k])p[k]=g.p[k]});
   /* une option liée à un poste tombe avec le poste */
   var body={n:n,pp:g.pp,p:p,tp:g.tp,long:!!(g.long&&p.CDP),alterne:!!(g.alterne&&p.SSIAP),indispo:g.indispo,repos:g.repos,ouvre:p.CDP?g.ouvre:[],garde:g.garde};
-  function done(T){S.teamData=T;syncAgents(T.agents);closeEditor();render();toast("Réglages de "+n+" enregistrés"+(DEMO?" (essai)":"")+".")}
+  var month=S.month,av=g.avDirty&&S.opened;
+  function done(T){S.teamData=T;syncAgents(T.agents);
+    (av?saveAv(g,month):Promise.resolve(true)).then(function(ok){if(!ok){if(S.ag===g){g.busy=false;drawAgent()}return}closeEditor();render();toast("Réglages de "+n+" enregistrés"+(DEMO?" (essai)":"")+".")})}
   if(DEMO){var a=S.teamData.agents.filter(function(x){return x.id===g.id})[0],before={n:a.n,pp:a.pp,fill:a.fill},fill=Object.assign({},a.fill);
     ["p","tp","long","alterne","indispo","repos","ouvre","garde"].forEach(function(k){delete fill[k];var v=body[k];if(k==="p"?Object.keys(v).length:Array.isArray(v)?v.length:v)fill[k]=Array.isArray(v)?v.slice().sort():v});
     a.n=n;a.pp=body.pp;a.fill=fill;S.demoLog=[{at:new Date().toISOString(),by:"Essai",agent:n,what:"profil",before:before,after:{n:n,pp:body.pp,fill:fill}}].concat(S.demoLog||[]).slice(0,20);
@@ -758,7 +802,15 @@ function monthHours(cells,id){return monthDays(S.month).reduce(function(t,d){var
    à poste et rang égaux, celui qui a le moins d'heures passe en premier ; le chef de site oriente avec les min et max */
 function maxOf(id){var c=S.cibles.h||{};return c[id]!=null?+c[id]:null}
 var SC=160; /* échelle du score seulement, ce n'est pas une limite */
-function parseDays(t){var o={};String(t||"").split(/[^0-9]+/).forEach(function(x){if(x&&+x>=1&&+x<=31)o[+x]=1});return o}
+/* Disponibilités du mois : « 2 4m 7a 9x » = le 2 la journée, le 4 le matin, le 7 l'après-midi, le 9 non ; « tous » = tous les jours */
+var AVLIM={m:"14:00",a:"13:00"},AVN={j:"journée",m:"matin",a:"a.-midi",x:"non"};
+function parseDays(t){var o={},re=/(\d{1,2})\s*(matin|apr[eè]s[- ]?midi|non|[max](?![a-zà-ÿ]))?/gi,r;
+  while((r=re.exec(String(t||"")))){var d=+r[1],v=(r[2]||"").toLowerCase();if(d>=1&&d<=31)o[d]=!v?"j":v==="non"||v==="x"?"x":v==="matin"||v==="m"?"m":"a"}return o}
+function avTxt(id){return((S.cibles.j||{})[id])||""}
+function avLim(id){var l=(S.cibles.jh||{})[id]||{};return{m:l.m||AVLIM.m,a:l.a||AVLIM.a}}
+/* "j" journée, "m" matin, "a" après-midi, "x" non ; set = valeur écrite pour ce jour (ou rien) */
+function dayAv(tp,txt,n){var v=parseDays(txt)[n];return v||(tp&&!/tous/i.test(txt)?"x":"j")}
+function avFits(v,s,e,lim){if(v==="j")return true;if(v==="x")return false;var a=toMin(s),b=toMin(e);if(b<=a)b+=1440;return v==="m"?b<=toMin(lim.m):a>=toMin(lim.a)}
 /* minimum d'heures à donner sur le mois, par personne (0 = aucun) */
 function hoursIn(v){var t=String(v==null?"":v).trim().replace(/\s/g,"").replace(",",".");return/^\d{1,3}(\.\d{1,2})?$/.test(t)?+t:null}
 function minOf(id){return+((S.cibles.m||{})[id]||0)}
@@ -768,7 +820,8 @@ function fillOpts(){
     o.use[id]=f.use[id]!==false;
     o.h[id]=f.h[id]!=null?hoursIn(f.h[id]):maxOf(id);
     o.m[id]=f.m[id]!=null?hoursIn(f.m[id])||0:minOf(id);
-    if(a.fill.tp){var t=f.j[id]!=null?f.j[id]:((S.cibles.j||{})[id]||"");o.days[id]={all:/tous/i.test(t),set:parseDays(t),txt:t}}});
+    });
+  S.agents.forEach(function(a){var id=a.id,t=f.j[id]!=null?f.j[id]:avTxt(id);if(a.fill.tp||t)o.days[id]={tp:!!a.fill.tp,txt:t,set:parseDays(t),lim:avLim(id)}});
   return o;
 }
 var HARD={repos:1,suite:1,serie48:1,sem48:1,jour:1,court:1};
@@ -796,12 +849,13 @@ function proposeOnce(step,opts,order){
     if(x&&!(x.k==="OFF"&&x.dispo&&!x.prot&&!x.virt))return false;
     var lv=S.abs[k];if(lv&&lv.st!=="cancelled")return false;
     if(a.fill.indispo&&a.fill.indispo.indexOf(dow(d))>=0)return false;
-    var j=opts.days[a.id];if(j&&!j.all&&!j.set[+d.slice(8)]&&!(x&&x.dispo))return false;
+    var j=opts.days[a.id];if(j&&dayAv(j.tp,j.txt,+d.slice(8))==="x"&&!(x&&x.dispo&&!j.set[+d.slice(8)]))return false;
     return true;
   }
   /* null when it cannot be placed without a red alert or beyond the max */
   function tryShift(a,d,p,s,e,rank,pm){
     if(opts.use[a.id]===false||!free(a,d))return null;
+    var av=opts.days[a.id];if(av){var v=dayAv(av.tp,av.txt,+d.slice(8));if(v!=="x"&&!avFits(v,s,e,av.lim))return null}
     /* trame A/B des deux SSIAP principaux : imposée, jamais l'inverse ; le trou éventuel est signalé */
     if(a.fill.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){var mp0=abMorning(monday(d));if(mp0&&(s==="07:00")!==(a.id===mp0))return null}
     var o=build(a.id,d,{k:"VAC",p:p,s:s,e:e,pm:pm});if(!o||typeof o==="string")return null;
@@ -1235,7 +1289,7 @@ function drawFill(){
   if(nn){
     h+='<div><b>Qui peut être posé</b> <span class="muted small">postes, niveaux et jours de chacun : onglet Équipe. heures sur le mois, tous postes, CP compris. Min = à donner au moins (vide = aucun). Max = plafond, jamais dépassé ; vide = libre (seulement 48 h, 6 jours et 11 h de repos).</span><div class="fl mm hd"><span></span><span>Min</span><span>Max</span></div>'+list.map(function(a){var id=a.id,rank=a.fill.p[f.step],j=opts.days[id];
       return'<div class="fl mm"><label class="c"><input type="checkbox" data-fu="'+esc(id)+'"'+(opts.use[id]?" checked":"")+'><span><b>'+esc(a.n)+'</b><small>'+num(monthHours(cur,id))+" h posées"+(rank>2?" · en dernier recours":"")+'</small></span></label><input type="text" inputmode="decimal" aria-label="Minimum d\'heures '+esc(a.n)+'" placeholder="—" data-fm="'+esc(id)+'" value="'+esc(f.m[id]!=null?f.m[id]:(opts.m[id]?num(opts.m[id]):""))+'"><input type="text" inputmode="decimal" aria-label="Maximum d\'heures '+esc(a.n)+'" placeholder="libre" data-fh="'+esc(id)+'" value="'+esc(f.h[id]!=null?f.h[id]:(opts.h[id]!=null?num(opts.h[id]):""))+'">'+
-        (j?'<input type="text" class="jd" aria-label="Jours disponibles '+esc(a.n)+'" placeholder="Jours dispo : 2 4 7 11 (ou « tous »)" data-fj="'+esc(id)+'" value="'+esc(j.txt)+'">':"")+"</div>"}).join("")+"</div>";
+        (j?'<input type="text" class="jd" aria-label="Jours disponibles '+esc(a.n)+'" placeholder="Jours dispo : 2 4m 7a (m matin, a après-midi) ou « tous »" data-fj="'+esc(id)+'" value="'+esc(j.txt)+'">':"")+"</div>"}).join("")+"</div>";
     var over=list.filter(function(a){return opts.h[a.id]!=null&&opts.m[a.id]>opts.h[a.id]});
     if(over.length)h+='<div class="warn o">Minimum plus haut que le maximum : '+over.map(function(a){return esc(a.n)}).join(", ")+".</div>";
     if(list.some(function(a){return a.fill.tp}))h+='<p class="muted small">Temps partiel sans jour de dispo : pas posé.</p>';
@@ -1646,6 +1700,9 @@ document.addEventListener("click",function(ev){
   else if(a==="ag-post"){var g=S.ag;if(+el.dataset.v)g.p[el.dataset.p]=+el.dataset.v;else delete g.p[el.dataset.p];drawAgent()}
   else if(a==="ag-day"){var g2=S.ag,l=g2[el.dataset.k],dd=+el.dataset.d,ix=l.indexOf(dd);if(ix>=0)l.splice(ix,1);else{l.push(dd);l.sort()}drawAgent()}
   else if(a==="ag-save")saveAgent();
+  else if(a==="ag-av"){var g3=S.ag,i3=+el.dataset.i;g3.av[i3]={j:"m",m:"a",a:"x",x:"j"}[g3.av[i3]];g3.avDirty=true;drawAgent()}
+  else if(a==="ag-avall"){var g4=S.ag;g4.av=g4.av.map(function(){return el.dataset.v});g4.avDirty=true;drawAgent()}
+  else if(a==="ag-clear")clearAgent();
 });
 document.addEventListener("input",function(ev){if(!readFill(ev.target)&&!readNeeds(ev.target)&&!readAgent(ev.target))readField(ev.target)});
 document.addEventListener("change",function(ev){var fd=ev.target.dataset;if(S.fill&&fd&&(fd.fm||fd.fh)){readFill(ev.target);saveCibles();return}if(readField(ev.target)&&/^f-(s|e)$/.test(ev.target.id)){var f=S.draft;document.querySelectorAll('#layer [data-act="preset"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.s===f.s&&b.dataset.e===f.e))})}});
