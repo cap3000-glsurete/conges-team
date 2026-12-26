@@ -1,7 +1,9 @@
 {
-  "version": "2.4.18",
+  "version": "2.4.19",
   "date": "2026-12-26",
   "nouveautes": [
-    "Planning : écarts corrigés quand la caméra ou un ADS ferme en CDP. 19h–20h30 compte en CDP, et le trou 19h–20h15 (1,25 h) s'affiche au poste d'origine"
+    "Récap : la colonne « Repos » compte aussi les cases vides",
+    "Totaux d'équipe par semaine : du lundi au dimanche, même à cheval sur deux mois",
+    "Alerte des 48 h par semaine : visible dans les deux mois quand la semaine est à cheval"
   ]
 }

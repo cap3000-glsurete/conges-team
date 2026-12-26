@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.18">
+<meta name="app-version" content="2.4.19">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.18"></script>
+<script src="../version.js?v=2.4.19"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -334,7 +334,7 @@ function computeAlerts(cells){
       if(s.prot&&(s.k==="VAC"||s.k==="FOR"||s.k==="CP"))push("prot","o",ag.id,[d],s.k+(s.s||""),(s.k==="CP"?"CP":"Vacation")+" sur une indispo protégée : à changer seulement avec son accord.");
     });
     closeRun();
-    Object.keys(crossed).forEach(function(w){push("sem48","r",ag.id,[crossed[w]],num(week[w]),hh(week[w])+" sur la semaine du "+dm(w)+" au "+dm(add(w,6))+". Maximum 48 h.")});
+    Object.keys(crossed).forEach(function(w){push("sem48","r",ag.id,[crossed[w]].concat(weekDays(w)),num(week[w]),hh(week[w])+" sur la semaine du "+dm(w)+" au "+dm(add(w,6))+". Maximum 48 h.")});
   });
   Object.keys(S.abs).forEach(function(k){
     var x=S.abs[k],s=cells[k];if(!s||s.virt||!agent(x.a))return;
@@ -481,7 +481,7 @@ function planView(){
     (wo.length?wo.map(function(x){return alertRow(x,false)}).join(""):'<p class="muted">Rien à signaler.</p>')+
     (wd.length?'<details><summary class="muted small">Acceptées ('+wd.length+")</summary>"+wd.map(function(x){return alertRow(x,true)}).join("")+"</details>":"")+"</details>";
   var marks={};
-  open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
+  open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"||x.type==="sem48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
   html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#6AA84F","Liseré vert : disponible, pas posé"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>";
   var view=NARROW.matches?(S.view||"day"):"week";
@@ -493,7 +493,7 @@ function planView(){
     function tot(o){return hh(o.h)+(o.paid?"<small>"+hh(o.h+o.paid)+" avec pause</small>":"")+(o.extra?"<small>dont "+hh(o.extra)+" en plus</small>":"")+(o.abs?'<small class="neg">abs. '+(o.absH?"−"+hh(o.absH):o.abs)+"</small>":"")+(o.rtn?'<small class="neg">retard −'+o.rtm+" min</small>":"")}
     html+='<tr><th scope="row">'+esc(ag.n)+"</th>"+days.map(function(d){return"<td>"+cellHtml(ag,d,marks)+"</td>"}).join("")+'<td class="tot">'+tot(w)+'</td><td class="tot">'+tot(m)+"</td></tr>";
   });
-  var calc=days.map(function(d){return d.slice(0,7)===S.month?dayCalc(d):null}),wsum=sumDays(inM),msum=sumDays(mdays);
+  var calc=days.map(function(d){return d.slice(0,7)===S.month||S.need[d]?dayCalc(d):null}),wsum=sumDays(days),msum=sumDays(mdays);
   function foot(label,f,wv,mv){return'<tr><th scope="row">'+label+"</th>"+calc.map(function(c){return"<td>"+(c?f(c):"")+"</td>"}).join("")+'<td class="tot">'+wv+'</td><td class="tot">'+mv+"</td></tr>"}
   html+="</tbody><tfoot>"+
     foot("Posé pour le besoin",function(c){return"<b>"+hh(c.posted)+"</b>"},wsum.has?hh(wsum.posted):"–",msum.has?hh(msum.posted):"–")+
@@ -528,15 +528,15 @@ function recapView(){
       html+="<tr><td>"+PNAME[k]+"</td><td>"+num(ret)+"</td><td>"+num(real)+"</td>"+ecell(real-ret)+"</tr>"});
     html+='<tr class="sum"><td>Total</td><td>'+num(ti)+"</td><td>"+num(tr)+"</td>"+ecell(te)+"</tr></tbody></table></div>";
     html+='<h2>Écart par semaine</h2><div class="scroll"><table class="stat"><thead><tr><th>Semaine</th><th>Besoin</th><th>Réalisé</th><th>Écart</th>'+KEYS.map(function(k){return"<th>"+PNAME[k]+"</th>"}).join("")+"</tr></thead><tbody>";
-    ws.forEach(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)}),s=sumDays(ds);
+    ws.forEach(function(w){var ds=weekDays(w),s=sumDays(ds);
       html+="<tr><td>"+dm(ds[0])+" – "+dm(ds[ds.length-1])+"</td><td>"+num(s.need)+"</td><td>"+num(s.posted)+"</td>"+ecell(s.posted-s.need)+KEYS.map(function(k){return ecell(s.ec[k])}).join("")+"</tr>"});
     html+="</tbody></table></div>";
   }else html+='<p class="demo">Le besoin de ce mois n\'est pas encore saisi.</p>';
   var hasMin=shownAgents().some(function(a){return minOf(a.id)});
   html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites. Semaines du lundi au dimanche, même à cheval sur deux mois ; la colonne « Mois » ne compte que le mois.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var e=add(w,6);return"<th>"+(w.slice(0,7)!==e.slice(0,7)?dm(w):+w.slice(8))+" – "+dm(e)+"</th>"}).join("")+"<th>Mois</th>"+(hasMin?"<th>Minimum</th>":"")+"<th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
   shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);
-    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,weekDays(w));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
-  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(mdays.filter(function(d){return d>=w&&d<=add(w,6)})))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td>"+(hasMin?"<td></td>":"")+"<td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
+    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,weekDays(w));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+mdays.filter(function(d){return isRest(get(ag.id,d))}).length+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
+  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(weekDays(w)))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td>"+(hasMin?"<td></td>":"")+"<td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
   html+=team("Équipe, posé pour le besoin","sum",function(ds){return ds.reduce(function(t,d){return t+dayCalc(d).posted},0)})+
     team("CP (hors besoin)","",function(ds){return ds.reduce(function(t,d){return t+shownAgents().reduce(function(u,ag){var s=get(ag.id,d);return u+(s&&s.k==="CP"?s.h:0)},0)},0)})+
     '</tbody></table></div><p class="muted small">La ligne équipe ne compte ni les CP ni les vacations « en plus » ; elle comprend la pause payée. C\'est le chiffre à comparer au besoin.</p>';
@@ -1520,7 +1520,7 @@ var demoStore=null;
 function demoLoad(month){
   var first=month+"-01",days=monthDays(month),from=add(first,-14),to=add(days[days.length-1],7);
   apply({agents:DEMO.agents,shifts:Object.keys(demoStore.cells).map(function(k){return demoStore.cells[k]}).filter(function(s){return s.d>=from&&s.d<=to}),
-    need:DEMO.need.filter(function(n){return n.d.slice(0,7)===month}),ok:Object.keys(demoStore.ok),abs:DEMO.abs||[],opened:!!demoStore.opened[month],fills:demoStore.fills.filter(function(x){return x.month===month}),cibles:demoStore.cibles[month]||{},prev:DEMO.prev||{}});
+    need:DEMO.need.filter(function(n){return n.d>=from&&n.d<=to}),ok:Object.keys(demoStore.ok),abs:DEMO.abs||[],opened:!!demoStore.opened[month],fills:demoStore.fills.filter(function(x){return x.month===month}),cibles:demoStore.cibles[month]||{},prev:DEMO.prev||{}});
 }
 function load(){
   if(DEMO){demoLoad(S.month);render();return Promise.resolve()}
