@@ -1,7 +1,7 @@
 {
-  "version": "2.4.20",
+  "version": "2.4.21",
   "date": "2026-12-26",
   "nouveautes": [
-    "Fiche individuelle : quand la pause est payée, le total du mois la comprend (heures, pauses à ajouter, total)"
+    "Administration : la liste des copies d'un mois s'affiche correctement sur téléphone"
   ]
 }
