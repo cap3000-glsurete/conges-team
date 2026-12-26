@@ -1,7 +1,7 @@
 {
-  "version": "2.4.17",
+  "version": "2.4.18",
   "date": "2026-12-26",
   "nouveautes": [
-    "Planning : total « Semaine » du lundi au dimanche partout, même à cheval sur deux mois (écran, récap du mois, PDF d'équipe et fiches agents)"
+    "Planning : écarts corrigés quand la caméra ou un ADS ferme en CDP. 19h–20h30 compte en CDP, et le trou 19h–20h15 (1,25 h) s'affiche au poste d'origine"
   ]
 }

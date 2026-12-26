@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.17">
+<meta name="app-version" content="2.4.18">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.17"></script>
+<script src="../version.js?v=2.4.18"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -363,22 +363,25 @@ function computeAlerts(cells){
 }
 function monthAlerts(){return computeAlerts(allCells()).filter(function(a){return a.dates.some(function(d){return d.slice(0,7)===S.month})})}
 
-/* ---------- need covered (same maths as the RECAP sheet) ---------- */
+/* ---------- need covered ---------- */
+/* 12:00-20:30 caméra (ou 09:45-20:30 ADS) qui ferme en CDP : 1,5 h va au CDP (19:00-20:30) et le poste d'origine
+   manque de 19:00 à 20:15, soit 1,25 h. Le besoin reste celui de la commande (décidé le 26/12/2026 ; avant, Log 101 : sorti du besoin). */
+var CLOSE=1.5,CLOSEHOLE=1.25;
 function dayCalc(d){
-  var r={P:{CDP:0,SSIAP:0,PTX:0,ADS:0,CAM:0,PREVOL:0},S:0,T:0,extra:0,posted:0,need:null,ec:null,n:S.need[d]||null};
+  var r={P:{CDP:0,SSIAP:0,PTX:0,ADS:0,CAM:0,PREVOL:0},hole:{},extra:0,posted:0,need:null,ec:null,n:S.need[d]||null};
   S.agents.forEach(function(ag){var s=get(ag.id,d);if(!s||s.k!=="VAC")return;var c=counted(s,ag);
     if(s.hb){r.extra+=c;return}if(!s.p)return;r.P[s.p]+=c;r.posted+=c;
-    if(s.p2==="CDP"){if(s.p==="ADS")r.S+=1.5;else r.T+=1.5}});
+    if(s.p2==="CDP"){r.P[s.p]-=CLOSE;r.P.CDP+=CLOSE;r.hole[s.p]=(r.hole[s.p]||0)+CLOSEHOLE}});
   var n=r.n;
-  if(n){r.need=n.ads+n.cam+n.cdp+n.ptx+n.ssiap-r.S-r.T;
-    r.ec={ADS:r.P.ADS-(n.ads-n.prevol),PREVOL:r.P.PREVOL-n.prevol,CAM:r.P.CAM-n.cam,CDP:r.P.CDP+r.S+r.T-n.cdp,PTX:r.P.PTX-n.ptx,SSIAP:r.P.SSIAP-n.ssiap}}
+  if(n){r.need=n.ads+n.cam+n.cdp+n.ptx+n.ssiap;
+    r.ec={ADS:r.P.ADS-(n.ads-n.prevol),PREVOL:r.P.PREVOL-n.prevol,CAM:r.P.CAM-n.cam,CDP:r.P.CDP-n.cdp,PTX:r.P.PTX-n.ptx,SSIAP:r.P.SSIAP-n.ssiap}}
   return r;
 }
 var KEYS=["ADS","PREVOL","CAM","CDP","PTX","SSIAP"];
 function sumDays(days){
-  var t={posted:0,need:0,extra:0,S:0,T:0,has:false,P:{},ec:{},init:{}};
+  var t={posted:0,need:0,extra:0,has:false,P:{},ec:{},init:{}};
   KEYS.forEach(function(k){t.P[k]=0;t.ec[k]=0;t.init[k]=0});
-  days.forEach(function(d){var r=dayCalc(d);t.extra+=r.extra;if(!r.n)return;t.has=true;t.posted+=r.posted;t.need+=r.need;t.S+=r.S;t.T+=r.T;
+  days.forEach(function(d){var r=dayCalc(d);t.extra+=r.extra;if(!r.n)return;t.has=true;t.posted+=r.posted;t.need+=r.need;
     KEYS.forEach(function(k){t.P[k]+=r.P[k];t.ec[k]+=r.ec[k]});
     t.init.ADS+=r.n.ads-r.n.prevol;t.init.PREVOL+=r.n.prevol;t.init.CAM+=r.n.cam;t.init.CDP+=r.n.cdp;t.init.PTX+=r.n.ptx;t.init.SSIAP+=r.n.ssiap});
   return t;
@@ -519,12 +522,11 @@ function recapView(){
   function ecell(v){return'<td class="'+(v<-0.001?"neg":v>0.001?"pos":"")+'">'+sg(v)+"</td>"}
   var html="";
   if(t.has){
-    var cut={ADS:t.S,CAM:t.T};
-    html+='<h2>Besoin couvert, par poste</h2><div class="scroll"><table class="stat"><thead><tr><th>Poste</th><th>Besoin initial</th><th>Fermeture CDP déduite</th><th>Besoin retenu</th><th>Réalisé</th><th>Écart</th></tr></thead><tbody>';
-    var ti=0,tc=0,tr=0,te=0;
-    KEYS.forEach(function(k){var c=cut[k]||0,ret=t.init[k]-c,real=t.P[k]-c+(k==="CDP"?t.S+t.T:0);ti+=t.init[k];tc+=c;tr+=real;te+=t.ec[k];
-      html+="<tr><td>"+PNAME[k]+"</td><td>"+num(t.init[k])+"</td><td>"+(c?num(-c):"0")+"</td><td>"+num(ret)+"</td><td>"+num(real)+"</td>"+ecell(real-ret)+"</tr>"});
-    html+='<tr class="sum"><td>Total</td><td>'+num(ti)+"</td><td>"+num(-tc)+"</td><td>"+num(ti-tc)+"</td><td>"+num(tr)+"</td>"+ecell(te)+"</tr></tbody></table></div>";
+    html+='<h2>Besoin couvert, par poste</h2><div class="scroll"><table class="stat"><thead><tr><th>Poste</th><th>Besoin</th><th>Réalisé</th><th>Écart</th></tr></thead><tbody>';
+    var ti=0,tr=0,te=0;
+    KEYS.forEach(function(k){var ret=t.init[k],real=t.P[k];ti+=ret;tr+=real;te+=t.ec[k];
+      html+="<tr><td>"+PNAME[k]+"</td><td>"+num(ret)+"</td><td>"+num(real)+"</td>"+ecell(real-ret)+"</tr>"});
+    html+='<tr class="sum"><td>Total</td><td>'+num(ti)+"</td><td>"+num(tr)+"</td>"+ecell(te)+"</tr></tbody></table></div>";
     html+='<h2>Écart par semaine</h2><div class="scroll"><table class="stat"><thead><tr><th>Semaine</th><th>Besoin</th><th>Réalisé</th><th>Écart</th>'+KEYS.map(function(k){return"<th>"+PNAME[k]+"</th>"}).join("")+"</tr></thead><tbody>";
     ws.forEach(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)}),s=sumDays(ds);
       html+="<tr><td>"+dm(ds[0])+" – "+dm(ds[ds.length-1])+"</td><td>"+num(s.need)+"</td><td>"+num(s.posted)+"</td>"+ecell(s.posted-s.need)+KEYS.map(function(k){return ecell(s.ec[k])}).join("")+"</tr>"});
@@ -798,7 +800,7 @@ function readField(el){
 /* ---------- fill the month: a proposal, one profile at a time ---------- */
 var STEPS=[["CDP","Chefs de poste"],["PREVOL","Prévol"],["SSIAP","SSIAP"],["ADS","ADS"],["CAM","Caméra"],["PTX","Pointeau"]];
 function stepName(s){return STEPS.filter(function(x){return x[0]===s})[0][1]}
-function remOf(post,r){if(!r.n||!r.ec)return 0;return Math.max(0,-r.ec[post])}
+function remOf(post,r){if(!r.n||!r.ec)return 0;return Math.max(0,-r.ec[post]-(r.hole[post]||0))} /* le trou de fermeture n'est pas une vacation à poser */
 function remMonth(post){return monthDays(S.month).reduce(function(t,d){return t+remOf(post,dayCalc(d))},0)}
 function candidates(step){return shownAgents().filter(function(a){return a.active!==false&&a.fill&&a.fill.p&&a.fill.p[step]})}
 function monthHours(cells,id){return monthDays(S.month).reduce(function(t,d){var s=cells[id+"|"+d];return t+(s?s.h:0)},0)}
@@ -1257,7 +1259,7 @@ function openFill(){
   S.fill={step:first?first[0]:"CDP",use:{},h:{},m:{},j:{},prop:null,busy:false};drawFill();
 }
 function postNeed(post){var k={CDP:"cdp",SSIAP:"ssiap",PTX:"ptx",CAM:"cam",PREVOL:"prevol"}[post];return monthDays(S.month).reduce(function(t,d){var n=S.need[d];return t+(!n?0:post==="ADS"?n.ads-n.prevol:n[k])},0)}
-function postPosted(post){return monthDays(S.month).reduce(function(t,d){var r=dayCalc(d);return t+r.P[post]+(post==="CDP"?r.S+r.T:0)},0)}
+function postPosted(post){return monthDays(S.month).reduce(function(t,d){var r=dayCalc(d);return t+r.P[post]},0)}
 /* hours of a proposal, split between the post being filled and the rest */
 function propSplit(p){
   var main=0,other=0;
@@ -1272,7 +1274,7 @@ function propHtml(){
   p.cells.forEach(function(c){by[c.a]=(by[c.a]||0)+1});
   var out='<div class="res"><strong>Besoin '+stepName(p.step).toLowerCase().replace("ssiap","SSIAP").replace("ads","ADS")+" : "+hh(postNeed(p.step))+"</strong>"+
     "Déjà posé : "+hh(postPosted(p.step))+" · proposé : "+hh(sp.main)+" ("+p.cells.length+" vacation"+(p.cells.length>1?"s":"")+") · reste : "+hh(p.left)+"<br>"+
-    (sp.other>0?'<span class="small">En plus, hors de ce besoin : '+hh(sp.other)+" de caméra (début des fermetures 12:00–20:30, déduites du besoin caméra).</span><br>":"")+
+    (sp.other>0?'<span class="small">En plus, hors de ce besoin : '+hh(sp.other)+" de caméra (12:00–19:00, avant la fermeture en CDP).</span><br>":"")+
     (Object.keys(by).length?Object.keys(by).map(function(id){return esc(agent(id).n)+" "+by[id]+" (mois : "+num(p.hours[id])+" h)"}).join(" · "):"Rien à poser.")+"</div>";
   out+=p.holes.length?'<div class="warn o"><b>Reste à couvrir : '+hh(p.left)+" sur "+p.holes.length+" jour"+(p.holes.length>1?"s":"")+"</b><br>"+p.holes.map(function(x){return dshort(x.d)+" : "+hh(x.h)}).join(" · ")+'<br><span class="small">Personne de libre sans alerte rouge ni dépassement du max : monte le max de quelqu\'un ou pose à la main.</span></div>':'<div class="res">Besoin couvert pour ce poste.</div>';
   if(p.under.length)out+='<div class="warn o"><b>Sous le minimum</b><br>'+p.under.map(function(x){return esc(agent(x.a).n)+" : "+num(x.h)+" h sur "+num(x.m)+" h (manque "+num(x.m-x.h)+" h)"}).join("<br>")+'<br><span class="small">Pas assez de besoin sur ce poste, ou la personne n\'est pas libre (congés, repos, 48 h). Un autre poste peut encore compléter, sinon à toi de trancher.</span></div>';
