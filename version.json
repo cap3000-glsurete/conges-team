@@ -1,7 +1,8 @@
 {
-  "version": "2.4.21",
+  "version": "2.4.22",
   "date": "2026-12-26",
   "nouveautes": [
-    "Administration : la liste des copies d'un mois s'affiche correctement sur téléphone"
+    "Import avec l'IA : cases à cocher bien alignées",
+    "Administration : texte des sauvegardes à jour"
   ]
 }

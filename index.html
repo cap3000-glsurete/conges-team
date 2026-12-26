@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.21">
+<meta name="app-version" content="2.4.22">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -121,7 +121,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.4.21"></script>
+<script src="version.js?v=2.4.22"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js"></script>
@@ -440,7 +440,7 @@ function vMgr(){
   }else if(S.sec==="jr"&&S.owner){
     h+='<section class="card"><h2>Administration</h2><p class="small muted">Réservé à toi. Tu reçois une alerte sur ton téléphone pour : chaque nouvel appareil, chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h), et quand un autre responsable crée un responsable, change un rôle, efface un code ou supprime un agent. Les connexions sont dans le journal ci-dessous, catégorie « Connexions ».</p><div class="row"><button class="btn danger" data-act="killall">Tout déconnecter (sauf cet appareil)</button><button class="btn" data-act="jrcat" data-c="connexion">Voir les connexions</button></div></section>'+vVersion();
     h+='<section class="card"><h3>Code d\'équipe</h3><p class="small muted">Demandé une fois sur chaque appareil. Si tu le changes, tout le monde devra saisir le nouveau.</p><label class="f">Nouveau code d\'équipe (6 caractères ou plus)<input type="text" id="c-team" autocomplete="off" spellcheck="false"></label><button class="btn" data-act="teamset" style="align-self:flex-start">Changer le code d\'équipe</button></section>';
-    h+='<section class="card"><h3>Sauvegarde</h3><p class="small muted">Une copie complète est faite automatiquement chaque dimanche dans la base (les 12 dernières sont gardées). Tu peux aussi télécharger une copie sur ton téléphone ou ton PC, par exemple pour la ranger dans Proton Drive. Les codes des agents et le code d\'équipe n\'y figurent pas.</p><button class="btn" data-act="backup" style="align-self:flex-start">Télécharger une sauvegarde</button></section>';
+    h+='<section class="card"><h3>Sauvegarde</h3><p class="small muted">Une copie complète est faite automatiquement chaque mercredi et chaque dimanche dans la base (les 12 dernières sont gardées), et une autre chaque nuit en dehors du serveur. Tu peux aussi télécharger une copie sur ton téléphone ou ton PC. Les codes des agents et le code d\'équipe n\'y figurent pas.</p><button class="btn" data-act="backup" style="align-self:flex-start">Télécharger une sauvegarde</button></section>';
     h+=snapView()+jrView();
   }else{
     h+='<section class="card"><h2>Historique</h2>'+(S.hist.length?'<div class="list">'+S.hist.map(function(x){var r=reqBy(x.requestId),sx=x.swapId?(S.swaps||[]).filter(function(y){return y.id===x.swapId})[0]:null;return'<div class="item"><div><div class="t">'+esc(x.act)+(r?" · "+esc(aName(r.agentId)):"")+'</div><div class="small muted">'+(r?reqLine(r):sx?swapLine(sx):"")+(x.note?" · "+esc(x.note):"")+'</div></div><span class="small muted">'+fmtDT(x.at)+" · "+esc(x.by?aName(x.by):"")+"</span></div>"}).join("")+"</div>":'<p class="small muted">Rien pour le moment. Chaque demande, validation, refus et envoi RH est gardé ici.</p>')+"</section>";

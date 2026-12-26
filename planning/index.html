@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.21">
+<meta name="app-version" content="2.4.22">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.21"></script>
+<script src="../version.js?v=2.4.22"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -1120,9 +1120,9 @@ function iaHtml(){var ia=S.nd&&S.nd.ia;if(!ia)return"";
   h+='<b>Importer avec l\'IA</b><p class="small muted">N\'importe quel fichier de la commande (capture, photo, PDF, Excel…), ou le texte collé. L\'IA recopie les heures par jour et par poste ; tu vérifies avant d\'enregistrer.</p>';
   h+='<label class="f">Fichier : capture, photo, PDF, Excel, CSV ou texte<input type="file" id="ia-file"'+(busy?" disabled":"")+'></label>'+(ia.file?'<div class="small">Choisi : '+esc(ia.file.name)+"</div>":"");
   h+='<label class="f">ou texte du mail<textarea id="ia-text" rows="3" style="width:100%"'+(busy?" disabled":"")+' placeholder="Colle ici le tableau copié depuis le mail">'+esc(ia.text||"")+"</textarea></label>";
-  h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-adapt"'+(ia.adapt?" checked":"")+(busy?" disabled":"")+'><span class="small">Si le tableau est d\'un autre mois, le caler sur '+monthName(S.month)+' : les lundis sur les lundis, les mardis sur les mardis… (les jours exceptionnels ne sont pas recopiés)</span></label>';
-  h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-replace"'+(ia.replace?" checked":"")+(busy?" disabled":"")+'><span class="small">Remplacer tout le tableau : les cases qui ne sont pas dans le document sont vidées</span></label>';
-  h+='<label class="row" style="gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-prevol"'+(ia.prevol?" checked":"")+(busy?" disabled":"")+'><span class="small">Fiche de la direction : si le prévol n\'est pas écrit, reprendre celui du mois précédent (compris dans les ADS)</span></label>';
+  h+='<label class="row" style="gap:6px;flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-adapt"'+(ia.adapt?" checked":"")+(busy?" disabled":"")+'><span class="small">Si le tableau est d\'un autre mois, le caler sur '+monthName(S.month)+' : les lundis sur les lundis, les mardis sur les mardis… (les jours exceptionnels ne sont pas recopiés)</span></label>';
+  h+='<label class="row" style="gap:6px;flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-replace"'+(ia.replace?" checked":"")+(busy?" disabled":"")+'><span class="small">Remplacer tout le tableau : les cases qui ne sont pas dans le document sont vidées</span></label>';
+  h+='<label class="row" style="gap:6px;flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><input type="checkbox" id="ia-prevol"'+(ia.prevol?" checked":"")+(busy?" disabled":"")+'><span class="small">Fiche de la direction : si le prévol n\'est pas écrit, reprendre celui du mois précédent (compris dans les ADS)</span></label>';
   if(ia.msg)h+='<div class="warn r" style="margin:6px 0">'+esc(ia.msg)+"</div>";
   h+='<div class="row"><button type="button" class="btn pri" data-act="ia-run"'+(busy?" disabled":"")+">"+(busy?"Lecture en cours… (20 à 60 s)":"Lire avec l'IA")+'</button><button type="button" class="btn sm" data-act="ia-close"'+(busy?" disabled":"")+">Fermer l'import</button></div>";
   return h+"</div>"}
