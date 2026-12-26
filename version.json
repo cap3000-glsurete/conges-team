@@ -1,7 +1,7 @@
 {
-  "version": "2.4.15",
+  "version": "2.4.16",
   "date": "2026-12-26",
   "nouveautes": [
-    "Planning : sur une case libre, les jours disponibles saisis restent visibles (liseré vert « disponible », « dispo matin » ou « dispo a.-midi »)"
+    "Planning : le total « Semaine » compte du lundi au dimanche, même à cheval sur deux mois (écran et PDF d'équipe)"
   ]
 }

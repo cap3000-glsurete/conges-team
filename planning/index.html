@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.15">
+<meta name="app-version" content="2.4.16">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.15"></script>
+<script src="../version.js?v=2.4.16"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -486,7 +486,7 @@ function planView(){
   if(view==="day")return html+dayView(days,inM,marks);
   html+='<div class="scroll"><table class="grid"><colgroup><col style="width:122px"><col span="7"><col style="width:86px"><col style="width:92px"></colgroup><thead><tr><th scope="col">Agent</th>'+days.map(function(d){return'<th scope="col"'+(closed(d)&&d.slice(0,7)===S.month?' class="ferie"':"")+'>'+DOW[dow(d)].slice(0,3).replace(/^./,function(c){return c.toUpperCase()})+" "+dm(d)+"</th>"}).join("")+'<th scope="col" class="tot">Semaine</th><th scope="col" class="tot">Mois</th></tr></thead><tbody>';
   shownAgents().forEach(function(ag){
-    var w=agentSum(ag,inM),m=agentSum(ag,mdays);
+    var w=agentSum(ag,days),m=agentSum(ag,mdays); /* semaine : toujours du lundi au dimanche, même à cheval sur deux mois */
     function tot(o){return hh(o.h)+(o.paid?"<small>"+hh(o.h+o.paid)+" avec pause</small>":"")+(o.extra?"<small>dont "+hh(o.extra)+" en plus</small>":"")+(o.abs?'<small class="neg">abs. '+(o.absH?"−"+hh(o.absH):o.abs)+"</small>":"")+(o.rtn?'<small class="neg">retard −'+o.rtm+" min</small>":"")}
     html+='<tr><th scope="row">'+esc(ag.n)+"</th>"+days.map(function(d){return"<td>"+cellHtml(ag,d,marks)+"</td>"}).join("")+'<td class="tot">'+tot(w)+'</td><td class="tot">'+tot(m)+"</td></tr>";
   });
@@ -509,7 +509,7 @@ function dayView(days,inM,marks){
   var h='<div class="days">'+days.map(function(x){var inside=inM.indexOf(x)>=0,al=Object.keys(marks).some(function(k){return k.slice(-10)===x});
     return'<button type="button" data-act="day" data-d="'+x+'"'+(inside?"":" disabled")+' aria-pressed="'+(x===d)+'">'+DOW[dow(x)].slice(0,3)+"<b>"+(+x.slice(8))+"</b>"+(al?"<i></i>":"")+"</button>"}).join("")+"</div>";
   h+='<div class="dsum"><b>'+dlong(d).replace(/^./,function(z){return z.toUpperCase()})+(closed(d)?" · férié, fermé":"")+"</b>"+(c.n?"<div>Posé <b>"+hh(c.posted)+"</b> · besoin "+hh(c.need)+"</div><div>"+ecTxt(c.ec,c.posted-c.need).replace(/<br>/g," · ")+"</div>":'<div class="muted">Besoin non saisi · posé '+hh(c.posted)+"</div>")+(c.extra?"<div>En plus (hors besoin) : <b>"+hh(c.extra)+"</b></div>":"")+"</div>";
-  h+='<div class="dlist">'+shownAgents().map(function(ag){var w=agentSum(ag,inM);
+  h+='<div class="dlist">'+shownAgents().map(function(ag){var w=agentSum(ag,days);
     return'<div class="dline"><div class="n">'+esc(ag.n)+"<small>sem. "+hh(w.h)+(w.paid?" ("+num(w.h+w.paid)+")":"")+"</small></div>"+cellHtml(ag,d,marks)+"</div>"}).join("")+"</div>";
   return h;
 }
@@ -1435,7 +1435,6 @@ function drawTeam(doc){
   ws.forEach(function(w,n){
     if(n%3===0){if(n)doc.addPage();title(n/3+1);y=12}
     var days=[],i;for(i=0;i<7;i++)days.push(add(w,i));
-    var inM=days.filter(function(d){return d.slice(0,7)===S.month});
     doc.setDrawColor(130);doc.setLineWidth(.15);doc.setTextColor(0);doc.setFont("helvetica","bold");
     var x=x0;function head(t,wid,off){box(doc,x,y,wid,HH,off?"#7B1E3A":"#BFBFBF");doc.setTextColor(off?255:0);doc.setFontSize(8.5);doc.text(txt(off?t+" - FÉRIÉ":t),x+wid/2,y+4.2,{align:"center"});doc.setTextColor(0);x+=wid}
     head("Agent",wa);days.forEach(function(d){head(cap(DOW[dow(d)])+" "+dm(d),wd,d.slice(0,7)===S.month&&closed(d))});head("Semaine",wt);
@@ -1443,7 +1442,10 @@ function drawTeam(doc){
     ags.forEach(function(ag){
       var x=x0,base=y+H/2+1.1;box(doc,x,y,wa,H);doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(txt(ag.n).slice(0,20),x+1.5,base);x+=wa;
       days.forEach(function(d){
-        if(d.slice(0,7)!==S.month){box(doc,x,y,wd,H);x+=wd;return}
+        if(d.slice(0,7)!==S.month){ /* jour du mois voisin : en gris, il compte dans le total de la semaine */
+          var o=get(ag.id,d),t=o?cellPaint(o):null;box(doc,x,y,wd,H,t?"#F2F2F2":null);
+          if(t){doc.setTextColor(120);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(txt([t[1],t[2]].filter(Boolean).join("  ")),x+wd/2,base,{align:"center",maxWidth:wd-1});doc.setTextColor(0)}
+          x+=wd;return}
         var v=get(ag.id,d),c=closed(d)&&quiet(v)?["#D9D9D9","FÉRIÉ",""]:cellPaint(v);box(doc,x,y,wd,H,c[0]);
         if(c[3])doc.setTextColor(255);else doc.setTextColor(0);
         var main=txt(c[1]),sub=txt(c[2]),wm,ws2=0;
@@ -1453,7 +1455,7 @@ function drawTeam(doc){
         doc.setFont("helvetica","bold");doc.setFontSize(8.5);if(main)doc.text(main,cx,base);
         if(sub){doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(sub,cx+wm+2.5,base)}
         x+=wd});
-      doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);box(doc,x,y,wt,H);doc.text(dec2(agentSum(ag,inM).h),x+wt/2,base,{align:"center"});
+      doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(8.5);box(doc,x,y,wt,H);doc.text(dec2(agentSum(ag,days).h),x+wt/2,base,{align:"center"});
       y+=H;
     });
     y+=GAP;
