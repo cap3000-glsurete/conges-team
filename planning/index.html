@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.16">
+<meta name="app-version" content="2.4.17">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.16"></script>
+<script src="../version.js?v=2.4.17"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -531,9 +531,9 @@ function recapView(){
     html+="</tbody></table></div>";
   }else html+='<p class="demo">Le besoin de ce mois n\'est pas encore saisi.</p>';
   var hasMin=shownAgents().some(function(a){return minOf(a.id)});
-  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var ds=mdays.filter(function(d){return d>=w&&d<=add(w,6)});return"<th>"+(+ds[0].slice(8))+" – "+dm(ds[ds.length-1])+"</th>"}).join("")+"<th>Mois</th>"+(hasMin?"<th>Minimum</th>":"")+"<th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
+  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites. Semaines du lundi au dimanche, même à cheval sur deux mois ; la colonne « Mois » ne compte que le mois.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var e=add(w,6);return"<th>"+(w.slice(0,7)!==e.slice(0,7)?dm(w):+w.slice(8))+" – "+dm(e)+"</th>"}).join("")+"<th>Mois</th>"+(hasMin?"<th>Minimum</th>":"")+"<th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
   shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);
-    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,mdays.filter(function(d){return d>=w&&d<=add(w,6)}));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
+    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,weekDays(w));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+m.off+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
   function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(mdays.filter(function(d){return d>=w&&d<=add(w,6)})))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td>"+(hasMin?"<td></td>":"")+"<td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
   html+=team("Équipe, posé pour le besoin","sum",function(ds){return ds.reduce(function(t,d){return t+dayCalc(d).posted},0)})+
     team("CP (hors besoin)","",function(ds){return ds.reduce(function(t,d){return t+shownAgents().reduce(function(u,ag){var s=get(ag.id,d);return u+(s&&s.k==="CP"?s.h:0)},0)},0)})+
@@ -1374,14 +1374,18 @@ function profile(s){
   if(isAbs(s))return"ABSENT"+(s.s?" (prévu "+s.s+"-"+s.e+")":"");
   return{OFF:"Repos",CP:"CP",FOR:"Formation",FERME:"Fermé"}[s.k]||SHORT[s.virt]||"Absent";
 }
+function weekDays(w){var o=[],i;for(i=0;i<7;i++)o.push(add(w,i));return o}
 function ficheRows(ag){
-  var rows=[],obs=[],wh=0,wp=0,th=0,tp=0,rest=0,days=monthDays(S.month),sum=agentSum(ag,days);
+  var rows=[],obs=[],th=0,tp=0,rest=0,days=monthDays(S.month),sum=agentSum(ag,days);
   days.forEach(function(d,i){
     var s=get(ag.id,d),v=s&&s.k==="VAC",h=s?s.h:0,p=v?s.pm/60:0;
-    wh+=h;wp+=p;th+=h;tp+=p;if(isRest(s))rest++;
+    th+=h;tp+=p;if(isRest(s))rest++;
     rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):isAbs(s)?"0":"",closed(d)&&quiet(s)?"FÉRIÉ":profile(s)],fill:isAbs(s)?"#F4C7C3":isRest(s)||(closed(d)&&quiet(s))?"#D9D9D9":s&&s.k==="CP"?"#FFF2CC":null});
     if(s&&!s.virt&&(isAbs(s)||s.rt||s.rpl)&&(s.note||s.rt))obs.push(dm(d)+" : "+[s.rt?"arrivé à "+hm(toMin(s.s)+s.rt):"",s.note].filter(Boolean).join(" - "));
-    if(dow(d)===6||i===days.length-1){rows.push({week:true,cells:["Total semaine","","","",wp?dec2(wp):"",dec2(wh),""]});wh=0;wp=0}
+    if(dow(d)===6||i===days.length-1){ /* total de la semaine entière, lundi au dimanche, mois voisin compris */
+      var w=weekDays(monday(d)),wh=0,wp=0;w.forEach(function(x){var c=get(ag.id,x);if(!c)return;wh+=c.h;if(c.k==="VAC")wp+=c.pm/60});
+      var cross=w[0].slice(0,7)!==S.month||w[6].slice(0,7)!==S.month;
+      rows.push({week:true,cells:[cross?"Total semaine du "+dm(w[0])+" au "+dm(w[6]):"Total semaine","","","",wp?dec2(wp):"",dec2(wh),""]})}
   });
   return{rows:rows,hours:th,pause:tp,rest:rest,sum:sum,obs:obs};
 }

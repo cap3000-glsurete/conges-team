@@ -1,7 +1,7 @@
 {
-  "version": "2.4.16",
+  "version": "2.4.17",
   "date": "2026-12-26",
   "nouveautes": [
-    "Planning : le total « Semaine » compte du lundi au dimanche, même à cheval sur deux mois (écran et PDF d'équipe)"
+    "Planning : total « Semaine » du lundi au dimanche partout, même à cheval sur deux mois (écran, récap du mois, PDF d'équipe et fiches agents)"
   ]
 }
