@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.19">
+<meta name="app-version" content="2.4.20">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -195,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.19"></script>
+<script src="../version.js?v=2.4.20"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -1397,7 +1397,8 @@ function drawFiche(doc,ag){
   doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text(txt("PLANNING INDIVIDUEL - "+monthName(S.month).toUpperCase()+" "+S.month.slice(0,4)),x,y);
   y+=7;doc.setFontSize(12);doc.text(txt("Agent : "+ag.n),x,y);
   y+=5.5;doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("GL CAP 3000",x,y);
-  y+=7;doc.setFont("helvetica","bold");doc.text("Total heures du mois : "+dec2(f.hours),x,y);doc.text("Jours de repos : "+f.rest,x+95,y);
+  y+=7;doc.setFont("helvetica","bold");var pp=ag.pp?f.sum.paid:0; /* pause payée (réglage du profil) : le total en tête et en bas la comprend */
+  doc.text(txt("Total heures du mois : "+dec2(f.hours+pp)+(pp?" (pauses payées comprises)":"")),x,y);doc.text("Jours de repos : "+f.rest,x+(pp?125:95),y);
   y+=4;
   function line(cells,fill,bold,spanLabel){
     box(doc,x,y,total,H,fill);doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(9);
@@ -1408,7 +1409,11 @@ function drawFiche(doc,ag){
   }
   line(["Date","Jour","Début","Fin","Pause","Heures","Profil"],"#BFBFBF",true);
   f.rows.forEach(function(r){line(r.cells,r.week?"#F2F2F2":r.fill,r.week,r.week)});
-  line(["TOTAL DU MOIS","","","",f.pause?dec2(f.pause):"",dec2(f.hours),""],"#BFBFBF",true,true);
+  if(pp){
+    line(["Total des heures ci-dessus","","","","",dec2(f.hours),""],"#F2F2F2",true,true);
+    line(["Pauses payées à ajouter","","","","","+ "+dec2(pp),""],"#F2F2F2",true,true);
+    line(["TOTAL DU MOIS, PAUSES COMPRISES","","","","",dec2(f.hours+pp),"Pauses payées"],"#BFBFBF",true,true);
+  }else line(["TOTAL DU MOIS","","","",f.pause?dec2(f.pause):"",dec2(f.hours),""],"#BFBFBF",true,true);
   var m=f.sum,rec=[];
   if(m.abs)rec.push("Absences : "+m.abs+" jour"+(m.abs>1?"s":"")+(m.absH?" ("+dec2(m.absH)+" h retirées)":""));
   if(m.rtn)rec.push("Retards : "+m.rtn+" ("+m.rtm+" min retirées)");

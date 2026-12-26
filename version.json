@@ -1,9 +1,7 @@
 {
-  "version": "2.4.19",
+  "version": "2.4.20",
   "date": "2026-12-26",
   "nouveautes": [
-    "Récap : la colonne « Repos » compte aussi les cases vides",
-    "Totaux d'équipe par semaine : du lundi au dimanche, même à cheval sur deux mois",
-    "Alerte des 48 h par semaine : visible dans les deux mois quand la semaine est à cheval"
+    "Fiche individuelle : quand la pause est payée, le total du mois la comprend (heures, pauses à ajouter, total)"
   ]
 }
