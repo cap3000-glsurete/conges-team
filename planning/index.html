@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.23">
+<meta name="app-version" content="2.4.24">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -57,10 +57,11 @@ table{border-collapse:separate;border-spacing:0;width:100%}
 .cell .h{font-weight:600;font-size:13px;white-space:nowrap}
 .cell .s{font-size:11.5px;white-space:nowrap}
 .cell.empty{border:1px dashed var(--line);color:#5d6a70;align-items:center}
-.cell.CDP,.cell.FOR{background:#FFC000}.cell.SSIAP{background:#0070C0;color:#fff}.cell.PTX{background:#FFFF00}
-.cell.ADS,.cell.CAM,.cell.PREVOL,.cell.NONE{background:#D3E4F7}
-.cell.split{background:linear-gradient(90deg,#D3E4F7 0 90%,#FFC000 90%)}
-.cell.CP{background:#FFF2CC}.cell.OFF,.cell.FERME{background:#E1E6E9;color:#3f4a51}.cell.DISPO{background:#C6E0B4}
+/* couleurs des vacations : variables, chacun peut mettre les siennes (setColors) */
+.cell.CDP{--b:var(--c-CDP);background:var(--b);color:var(--t-CDP)}.cell.SSIAP{--b:var(--c-SSIAP);background:var(--b);color:var(--t-SSIAP)}.cell.PTX{--b:var(--c-PTX);background:var(--b);color:var(--t-PTX)}.cell.ADS{--b:var(--c-ADS);background:var(--b);color:var(--t-ADS)}.cell.CAM{--b:var(--c-CAM);background:var(--b);color:var(--t-CAM)}.cell.PREVOL{--b:var(--c-PREVOL);background:var(--b);color:var(--t-PREVOL)}.cell.FOR{--b:var(--c-FOR);background:var(--b);color:var(--t-FOR)}
+.cell.NONE{--b:#D3E4F7;background:var(--b)}
+.cell.split{background:linear-gradient(90deg,var(--b) 0 90%,var(--c-CDP) 90%)}
+.cell.CP{background:var(--c-CP);color:var(--t-CP)}.cell.OFF,.cell.FERME{background:var(--c-OFF);color:var(--t-OFF)}.cell.DISPO{background:#C6E0B4}
 .cell.av{background:#EFF8E8;color:#2f5d23;border:2px solid transparent;border-left:5px solid #6AA84F}.cell.av.canvas{color:#2f5d23}.cell.av.empty{align-items:flex-start}
 .cell.ABS{background:#E4DCEF}.cell.virt{border:2px dashed #6f7d85}.cell.canvas{color:#8a979d}.cell.req{box-shadow:inset 0 -3px 0 #a86400}
 .cell.al-r{border-color:#b1362d}.cell.al-o{border-color:#c07600}
@@ -183,6 +184,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 .seg button{min-height:38px;padding:0 10px;border:0;border-right:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:600;font-size:13px}
 .seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}.seg button[data-v="0"][aria-pressed="true"]{background:#dde3e7;color:var(--ink)}
 .prow{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:1fr 52px 74px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.crow .cell{height:42px;cursor:default}.crow input{width:52px;height:42px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
 .prow .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0002;margin-right:6px;vertical-align:-1px}
 .dch{display:flex;gap:4px;flex-wrap:wrap}.dch button{width:40px;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer;font-weight:600}
 .dch button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -195,7 +197,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.23"></script>
+<script src="../version.js?v=2.4.24"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -205,6 +207,44 @@ var SB_URL="https://lxmpiiwgofmpcbdbhens.supabase.co",SB_KEY="sb_publishable_MOn
 var DEMO=window.PLAN_DEMO||null;
 
 var POSTS=[["CDP","CDP","#FFC000","#15222b"],["SSIAP","SSIAP","#0070C0","#fff"],["PTX","Pointeau","#FFFF00","#15222b"],["ADS","ADS","#DCE6F1","#15222b"],["CAM","Caméra","#DCE6F1","#15222b"],["PREVOL","Prévol","#DCE6F1","#15222b"]];
+/* ---------- couleurs personnelles (enregistrées sur le compte de chacun) ---------- */
+var CK=[["CDP","Chef de poste","#FFC000"],["SSIAP","SSIAP","#0070C0"],["PTX","Pointeau","#FFFF00"],["ADS","ADS","#D3E4F7"],["CAM","Caméra","#D3E4F7"],["PREVOL","Prévol","#D3E4F7"],["FOR","Formation","#FFC000"],["CP","CP","#FFF2CC"],["OFF","Repos","#E1E6E9"]];
+var CSETS=[["Couleurs d'origine",{}],["Contraste fort",{CDP:"#E69F00",SSIAP:"#0072B2",PTX:"#F0E442",ADS:"#56B4E9",CAM:"#CC79A7",PREVOL:"#009E73",FOR:"#D55E00"}],["Douces",{CDP:"#F6D9A8",SSIAP:"#B4D0EA",PTX:"#F7F0B0",ADS:"#DDE8F0",CAM:"#DCD3EC",PREVOL:"#CDE6D2",FOR:"#F3C9B5"}]];
+var PDFPOSTS=POSTS.map(function(p){return p.slice()}); /* les PDF gardent les couleurs d'origine, sauf choix contraire */
+var COL={};
+function lumin(h){var v=[1,3,5].map(function(i){var c=parseInt(h.slice(i,i+2),16)/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]}
+/* texte noir ou blanc : celui qui se lit le mieux sur la couleur choisie */
+function inkOn(h){var l=lumin(h);return 1.05/(l+.05)>(l+.05)/(lumin("#15222b")+.05)?"#ffffff":"#15222b"}
+function colOf(k,c){c=c||COL;return c[k]||CK.filter(function(x){return x[0]===k})[0][2]}
+function setColors(c){COL={};c=c||{};CK.forEach(function(x){if(/^#[0-9A-Fa-f]{6}$/.test(c[x[0]]||"")&&c[x[0]].toUpperCase()!==x[2])COL[x[0]]=c[x[0]].toUpperCase()});if(c.pdf===true)COL.pdf=true;
+  var st=document.documentElement.style;
+  CK.forEach(function(x){var k=x[0];st.setProperty("--c-"+k,colOf(k));st.setProperty("--t-"+k,k==="OFF"&&!COL.OFF?"#3f4a51":inkOn(colOf(k)))});
+  POSTS.forEach(function(p,i){var u=COL[p[0]];p[2]=u||PDFPOSTS[i][2];p[3]=u?inkOn(u):PDFPOSTS[i][3]})}
+/* couleur pour les PDF : la mienne seulement si la case est cochée */
+function pdfCol(k,std){return COL.pdf&&COL[k]?COL[k]:std}
+function colLegend(){var g=[];CK.forEach(function(x){var c=colOf(x[0]),o=g.filter(function(y){return y[0]===c})[0],n=x[0]==="CDP"?"CDP":x[1];if(o)o[1]+=" / "+n.toLowerCase();else g.push([c,n])});return g}
+function openColors(){S.cc=Object.assign({},COL);drawColors()}
+function drawColors(){
+  var layer=document.getElementById("layer"),pn=layer.querySelector(".panel"),top=pn?pn.scrollTop:0,c=S.cc,ex={CDP:"07:00–14:00",SSIAP:"14:00–20:15",PTX:"14:00–20:15",ADS:"09:45–20:15",CAM:"12:00–20:15",PREVOL:"12:00–19:30",FOR:"Formation",CP:"CP",OFF:"OFF"};
+  function same(a){return CK.every(function(x){return colOf(x[0],a)===colOf(x[0],c)})}
+  layer.innerHTML='<div class="overlay" data-act="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="Mes couleurs"><div><h2>Mes couleurs</h2><div class="muted small">Pour toi seulement, sur ton téléphone et ton PC. Les autres gardent les leurs.</div></div>'+
+    '<div class="chips">'+CSETS.map(function(x,i){return'<button type="button" class="chip" aria-pressed="'+same(x[1])+'" data-act="colset" data-i="'+i+'">'+x[0]+"</button>"}).join("")+"</div>"+
+    "<div>"+CK.map(function(x){var k=x[0],v=colOf(k,c),t=k==="OFF"&&!c.OFF?"#3f4a51":inkOn(v);
+      return'<div class="crow"><div class="cell" data-cx="'+k+'" style="background:'+v+";color:"+t+'"><span class="h">'+ex[k]+'</span><span class="s">'+x[1]+'</span></div><input type="color" data-cc="'+k+'" value="'+v.toLowerCase()+'" aria-label="Couleur '+x[1]+'"><button type="button" class="btn sm" data-act="colback" data-k="'+k+'"'+(c[k]?"":" disabled")+">Origine</button></div>"}).join("")+"</div>"+
+    '<label class="c"><input type="checkbox" id="cc-pdf"'+(c.pdf?" checked":"")+"> Utiliser aussi mes couleurs dans les PDF</label>"+
+    '<div class="muted small">Sinon les PDF gardent les couleurs d\'origine, pour que toute l\'équipe lise le même document.</div>'+
+    '<div class="row"><button type="button" class="btn pri" data-act="colsave">Enregistrer</button><button type="button" class="btn" data-act="close">Annuler</button></div></div></div>';
+  layer.querySelector(".panel").scrollTop=top;
+}
+function pickColor(el){if(!S.cc||!el.dataset||!el.dataset.cc)return false;var k=el.dataset.cc,v=el.value.toUpperCase(),x=document.querySelector('#layer [data-cx="'+k+'"]');S.cc[k]=v;x.style.background=v;x.style.color=inkOn(v);document.querySelector('#layer [data-act="colback"][data-k="'+k+'"]').disabled=false;return true}
+function saveColors(el){
+  var c=Object.assign({},S.cc);CK.forEach(function(x){if(c[x[0]]===x[2])delete c[x[0]]});
+  c.pdf=document.getElementById("cc-pdf").checked;
+  function done(v){setColors(v);closeEditor();render();toast("Couleurs enregistrées.")}
+  if(DEMO)return done(c);
+  el.disabled=true;call("ct_plan_couleurs",{p_couleurs:c}).then(function(j){el.disabled=false;if(j)done(j.couleurs)});
+}
+setColors({});
 var PNAME={CDP:"CDP",SSIAP:"SSIAP",PTX:"Pointeau",ADS:"ADS",CAM:"Caméra",PREVOL:"Prévol"};
 var MONTHS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 var DOW=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
@@ -483,7 +523,7 @@ function planView(){
   var marks={};
   open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"||x.type==="sem48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
-  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#6AA84F","Liseré vert : disponible, pas posé"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>";
+  html+='<div class="legend">'+colLegend().concat([["#C6E0B4","Dispo non posée"],["#6AA84F","Liseré vert : disponible, pas posé"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]]).map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>"+'<div><button type="button" class="btn sm" data-act="colors">Changer mes couleurs</button></div>';
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
@@ -745,7 +785,7 @@ function openEditor(a,d){
   drawEditor();
   var f=document.querySelector("#layer .chip[aria-pressed=true]")||document.querySelector("#layer button");if(f)f.focus();
 }
-function closeEditor(){S.draft=null;S.fill=null;S.nd=null;S.ag=null;document.getElementById("layer").innerHTML=""}
+function closeEditor(){S.draft=null;S.fill=null;S.nd=null;S.ag=null;S.cc=null;document.getElementById("layer").innerHTML=""}
 function preview(){
   var f=S.draft,o=build(f.a,f.d,f),ag=agent(f.a);
   if(typeof o==="string")return'<div class="warn o">'+esc(o)+"</div>";
@@ -763,7 +803,7 @@ function drawEditor(){
   var key=f.a+"|"+f.d,x=S.abs[key];
   if(x)h+='<div class="warn o">CongésTeam : '+esc(leaveText(x))+(x.st==="approved"?", validé":x.st==="pending"?", en attente":", annulé")+(x.note?" — « "+esc(x.note)+" »":"")+(!S.cells[key]&&virt(key)?"<br>La case vient du congé. Si tu enregistres, ta saisie la remplace.":"")+"</div>";
   h+='<div><b>Poste</b><div class="chips">'+POSTS.map(function(p){return'<button type="button" class="chip" style="background:'+p[2]+";color:"+p[3]+'" aria-pressed="'+(f.k==="VAC"&&f.p===p[0])+'" data-act="post" data-p="'+p[0]+'">'+p[1]+"</button>"}).join("")+"</div></div>";
-  h+='<div class="chips">'+[["OFF","OFF","#D9D9D9"],["CP","CP","#FFF2CC"],["FOR","Formation","#FFC000"],["FERME","Fermé","#fff"],["ABS","Absent","#F4C7C3"]].map(function(o){return'<button type="button" class="chip" style="background:'+o[2]+'" aria-pressed="'+(f.k===o[0])+'" data-act="kind" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+"</div>";
+  h+='<div class="chips">'+[["OFF","OFF",COL.OFF||"#D9D9D9"],["CP","CP",colOf("CP")],["FOR","Formation",colOf("FOR")],["FERME","Fermé","#fff"],["ABS","Absent","#F4C7C3"]].map(function(o){return'<button type="button" class="chip" style="background:'+o[2]+";color:"+inkOn(o[2])+'" aria-pressed="'+(f.k===o[0])+'" data-act="kind" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+"</div>";
   if(f.k==="VAC"){
     h+='<div><b>Horaires habituels</b><div class="chips">'+presets(f.p,f.d).map(function(x){return'<button type="button" class="chip" aria-pressed="'+(f.s===x[0]&&f.e===x[1])+'" data-act="preset" data-s="'+x[0]+'" data-e="'+x[1]+'">'+x[0]+" – "+x[1]+(x[2]?' <span class="muted small">'+x[2]+"</span>":"")+"</button>"}).join("")+"</div></div>";
     h+='<div class="row"><label class="f">Début<input type="time" id="f-s" value="'+esc(f.s)+'"></label><label class="f">Fin<input type="time" id="f-e" value="'+esc(f.e)+'"></label><label class="f">Pause<select id="f-pm">'+[["","Automatique"],["0","Aucune"],["30","30 min"],["60","1 h"],["free","Autre durée…"]].map(function(o){return'<option value="'+o[0]+'"'+((f.pmFree?"free":f.pm)===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")+"</select></label></div>";
@@ -1078,6 +1118,7 @@ function drawNeeds(){
   layer.innerHTML=h;layer.querySelector(".panel").scrollTop=top;updateNeeds();
 }
 function readNeeds(el){
+  if(pickColor(el))return true;
   var nd=S.nd;if(!nd||!el.dataset)return false;
   if(el.dataset.nd){var p=el.dataset.nd.split("|");nd.rows[p[0]][p[1]]=el.value}
   else if(el.dataset.nt)nd.tot[el.dataset.nt]=el.value;
@@ -1382,7 +1423,7 @@ function ficheRows(ag){
   days.forEach(function(d,i){
     var s=get(ag.id,d),v=s&&s.k==="VAC",h=s?s.h:0,p=v?s.pm/60:0;
     th+=h;tp+=p;if(isRest(s))rest++;
-    rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):isAbs(s)?"0":"",closed(d)&&quiet(s)?"FÉRIÉ":profile(s)],fill:isAbs(s)?"#F4C7C3":isRest(s)||(closed(d)&&quiet(s))?"#D9D9D9":s&&s.k==="CP"?"#FFF2CC":null});
+    rows.push({d:d,cells:[dfull(d),DOW[dow(d)].charAt(0).toUpperCase(),v?s.s:"",v?s.e:"",p?dec2(p):"",h?dec2(h):isAbs(s)?"0":"",closed(d)&&quiet(s)?"FÉRIÉ":profile(s)],fill:isAbs(s)?"#F4C7C3":closed(d)&&quiet(s)?"#D9D9D9":isRest(s)?pdfCol("OFF","#D9D9D9"):s&&s.k==="CP"?pdfCol("CP","#FFF2CC"):null});
     if(s&&!s.virt&&(isAbs(s)||s.rt||s.rpl)&&(s.note||s.rt))obs.push(dm(d)+" : "+[s.rt?"arrivé à "+hm(toMin(s.s)+s.rt):"",s.note].filter(Boolean).join(" - "));
     if(dow(d)===6||i===days.length-1){ /* total de la semaine entière, lundi au dimanche, mois voisin compris */
       var w=weekDays(monday(d)),wh=0,wp=0;w.forEach(function(x){var c=get(ag.id,x);if(!c)return;wh+=c.h;if(c.k==="VAC")wp+=c.pm/60});
@@ -1401,7 +1442,7 @@ function drawFiche(doc,ag){
   doc.text(txt("Total heures du mois : "+dec2(f.hours+pp)+(pp?" (pauses payées comprises)":"")),x,y);doc.text("Jours de repos : "+f.rest,x+(pp?125:95),y);
   y+=4;
   function line(cells,fill,bold,spanLabel){
-    box(doc,x,y,total,H,fill);doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(9);
+    box(doc,x,y,total,H,fill);doc.setTextColor(fill&&inkOn(fill)==="#ffffff"?255:0);doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(9);
     var cx=x;cells.forEach(function(t,i){
       if(!(spanLabel&&i>0&&i<4)&&i)doc.line(cx,y,cx,y+H);
       if(t)doc.text(txt(t),spanLabel&&i===0?cx+2:i===6?cx+2:cx+W[i]/2,y+H-1.7,{align:(spanLabel&&i===0)||i===6?"left":"center"});cx+=W[i]});
@@ -1425,13 +1466,13 @@ function drawFiche(doc,ag){
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text("Édité le "+dfull(today())+" à "+editTime(),x,290);
 }
 function cellPaint(s){
-  if(!s)return S.opened?["#D9D9D9","Repos",""]:[null,"",""];
-  if(s.k==="VAC"){var p=POSTS.filter(function(q){return q[0]===s.p})[0];
-    return[p?p[2]:"#DCE6F1",s.s+"-"+s.e,dec2(s.h).replace(/,00$/,"")+" h"+(s.p?" · "+PNAME[s.p]:"")+(s.p2?" / CDP":"")+(s.rpl?" · rempl.":"")+(s.rt?" · retard":""),s.p==="SSIAP"]}
+  if(!s)return S.opened?[pdfCol("OFF","#D9D9D9"),"Repos","",inkOn(pdfCol("OFF","#D9D9D9"))==="#ffffff"]:[null,"",""];
+  if(s.k==="VAC"){var p=PDFPOSTS.filter(function(q){return q[0]===s.p})[0],bg=p?pdfCol(s.p,p[2]):"#DCE6F1";
+    return[bg,s.s+"-"+s.e,dec2(s.h).replace(/,00$/,"")+" h"+(s.p?" · "+PNAME[s.p]:"")+(s.p2?" / CDP":"")+(s.rpl?" · rempl.":"")+(s.rt?" · retard":""),inkOn(bg)==="#ffffff"]}
   if(isAbs(s))return["#F4C7C3","ABSENT",s.s?"prévu "+s.s+"-"+s.e:""];
-  if(s.k==="CP")return["#FFF2CC","CP",s.h?dec2(s.h)+" h":""];
-  if(s.k==="FOR")return["#FFC000","Formation",dec2(s.h).replace(/,00$/,"")+" h"];
-  if(s.k==="OFF")return["#D9D9D9","Repos",""];
+  if(s.k==="CP")return[pdfCol("CP","#FFF2CC"),"CP",s.h?dec2(s.h)+" h":"",inkOn(pdfCol("CP","#FFF2CC"))==="#ffffff"];
+  if(s.k==="FOR")return[pdfCol("FOR","#FFC000"),"Formation",dec2(s.h).replace(/,00$/,"")+" h",inkOn(pdfCol("FOR","#FFC000"))==="#ffffff"];
+  if(s.k==="OFF")return[pdfCol("OFF","#D9D9D9"),"Repos","",inkOn(pdfCol("OFF","#D9D9D9"))==="#ffffff"];
   if(s.k==="FERME")return["#D9D9D9","Fermé",""];
   return["#E4DCEF",profile(s),""];
 }
@@ -1512,6 +1553,7 @@ function call(fn,args){args.p_token=S.token;
   return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")logout(ERR[j.error]);else if(j.error==="forbidden"){S.token=null;closeEditor();S.login={step:"team",agents:[],pick:null,msg:ERR.forbidden};startLogin()}else toast(ERR[j.error]||"Action refusée.");return null}return j},
     function(){toast("Connexion impossible : rien n'a été enregistré. Réessaie.");return null})}
 function apply(data){
+  if(data.couleurs)setColors(data.couleurs);
   S.agents=data.agents;S.cells={};data.shifts.forEach(function(s){s.h=+s.h;s.pm=+s.pm;S.cells[s.a+"|"+s.d]=s});
   S.need={};data.need.forEach(function(n){var o={};["ads","cam","cdp","ptx","ssiap","prevol"].forEach(function(k){o[k]=+n[k]||0});o.hor=n.hor||null;S.need[n.d]=o});
   S.ok={};(data.ok||[]).forEach(function(k){S.ok[k]=1});
@@ -1631,7 +1673,7 @@ function accept(key,on){
 /* ---------- session (shared with CongésTeam) ---------- */
 function store(k,v,ses){try{var s=ses?sessionStorage:localStorage;if(v===undefined)return s.getItem(k);if(v===null)s.removeItem(k);else s.setItem(k,v)}catch(e){return null}}
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
-function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
+function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);setColors({});closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
 function startLogin(){render();if(!S.team)return;
   rpc("ct_team",{p_team:S.team}).then(function(j){if(j&&j.agents){S.login.agents=j.agents;S.login.step="names"}else{S.team=null;store("ct_team",null)}render()},
     function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render()})}
@@ -1693,6 +1735,10 @@ document.addEventListener("click",function(ev){
     el.disabled=true;var nm=S.month;call("ct_plan_new",{p_month:nm}).then(function(j){if(j&&nm===S.month)apply(j);render()})}
   else if(a==="pdfmenu")openPdf();
   else if(a==="fillmenu")openFill();
+  else if(a==="colors")openColors();
+  else if(a==="colset"){var pf=document.getElementById("cc-pdf").checked;S.cc=Object.assign({},CSETS[+el.dataset.i][1]);if(pf)S.cc.pdf=true;drawColors()}
+  else if(a==="colback"){var pf2=document.getElementById("cc-pdf").checked;delete S.cc[el.dataset.k];S.cc.pdf=pf2;drawColors()}
+  else if(a==="colsave")saveColors(el);
   else if(a==="needs")openNeeds();
   else if(a==="needsave")saveNeeds(el);
   else if(/^ia-/.test(a))iaAct(a);
