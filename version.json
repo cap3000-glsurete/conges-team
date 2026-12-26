@@ -1,8 +1,7 @@
 {
-  "version": "2.4.14",
-  "date": "2026-12-24",
+  "version": "2.4.15",
+  "date": "2026-12-26",
   "nouveautes": [
-    "Équipe → Modifier : disponibilités du mois (journée, matin, après-midi ou non), reprises par « Remplir le mois »",
-    "Équipe → Modifier : bouton pour retirer les vacations du mois d'un seul agent"
+    "Planning : sur une case libre, les jours disponibles saisis restent visibles (liseré vert « disponible », « dispo matin » ou « dispo a.-midi »)"
   ]
 }

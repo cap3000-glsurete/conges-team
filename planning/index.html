@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.14">
+<meta name="app-version" content="2.4.15">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -61,6 +61,7 @@ table{border-collapse:separate;border-spacing:0;width:100%}
 .cell.ADS,.cell.CAM,.cell.PREVOL,.cell.NONE{background:#D3E4F7}
 .cell.split{background:linear-gradient(90deg,#D3E4F7 0 90%,#FFC000 90%)}
 .cell.CP{background:#FFF2CC}.cell.OFF,.cell.FERME{background:#E1E6E9;color:#3f4a51}.cell.DISPO{background:#C6E0B4}
+.cell.av{background:#EFF8E8;color:#2f5d23;border:2px solid transparent;border-left:5px solid #6AA84F}.cell.av.canvas{color:#2f5d23}.cell.av.empty{align-items:flex-start}
 .cell.ABS{background:#E4DCEF}.cell.virt{border:2px dashed #6f7d85}.cell.canvas{color:#8a979d}.cell.req{box-shadow:inset 0 -3px 0 #a86400}
 .cell.al-r{border-color:#b1362d}.cell.al-o{border-color:#c07600}
 .cell .mark{position:absolute;right:3px;top:2px;min-width:14px;height:14px;border-radius:7px;background:#b1362d;color:#fff;font-size:10px;line-height:14px;text-align:center;font-weight:700}
@@ -194,7 +195,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.14"></script>
+<script src="../version.js?v=2.4.15"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -402,6 +403,9 @@ function cellHtml(ag,d,marks){
   else if(s.k==="CP"){cls+=" CP";a="CP";b=hh(s.h)}
   else if(s.k==="FOR"){cls+=" FOR";a="Formation";b=hh(s.h)}
   else{cls+=" FERME";a="Fermé"}
+  /* case sans vacation : on rappelle la disponibilité saisie pour ce jour (discret, rien n'est posé) */
+  var av=!out&&(!s||(s.k==="OFF"&&!s.dispo&&!s.prot&&!s.virt))?avShown(ag,d):"";
+  if(av){cls+=" av";a="OFF";b=av==="j"?"disponible":av==="m"?"dispo matin":"dispo a.-midi";tip.push("Disponibilités du mois : "+AVN[av])}
   if(x&&x.st!=="cancelled"){
     tip.push("CongésTeam : "+leaveText(x)+(x.st==="approved"?", validé":", en attente"));
     if(!(s&&s.virt)&&(x.st==="pending"||x.half)){cls+=" req";if(!isWork(s))b=x.st==="pending"?"demandé":x.half==="AM"?"absent matin":"absent a.-midi"}
@@ -409,7 +413,7 @@ function cellHtml(ag,d,marks){
   var m=marks[ag.id+"|"+d];if(m)cls+=" al-"+m.level;
   if(out)cls+=" out";
   if(s&&s.note&&!s.virt)tip.push(s.note);else if(x&&x.note)tip.push(x.note);if(m)tip=tip.concat(m.texts);
-  return'<button type="button" class="'+cls+'"'+(out?" disabled":' data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'"'+(s&&!s.virt&&s.k==="VAC"?' data-drag="1"':""))+' title="'+esc(tip.join("\n"))+'" aria-label="'+esc(ag.n+" "+dlong(d)+" "+(s?a+" "+b.replace(/<[^>]+>/g,""):"vide"))+'">'+
+  return'<button type="button" class="'+cls+'"'+(out?" disabled":' data-act="edit" data-a="'+esc(ag.id)+'" data-d="'+d+'"'+(s&&!s.virt&&s.k==="VAC"?' data-drag="1"':""))+' title="'+esc(tip.join("\n"))+'" aria-label="'+esc(ag.n+" "+dlong(d)+" "+(s||av?a+" "+b.replace(/<[^>]+>/g,""):"vide"))+'">'+
     (a?'<span class="h">'+a+"</span>":"")+(b?'<span class="s">'+b+"</span>":"")+(m&&!out?'<span class="mark '+(m.level==="o"?"o":"")+'">!</span>':"")+"</button>";
 }
 function alertRow(x,done){
@@ -476,7 +480,7 @@ function planView(){
   var marks={};
   open.forEach(function(x){if(x.type==="camrot")return;var ds=x.type==="suite"||x.type==="serie48"?[x.dates[0]]:x.type==="repos"?[x.dates[0]]:x.dates;
     ds.forEach(function(d){var k=x.a+"|"+d,m=marks[k]||(marks[k]={level:"o",texts:[]});if(x.level==="r")m.level="r";m.texts.push(x.text)})});
-  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>";
+  html+='<div class="legend">'+[["#FFC000","CDP / formation"],["#0070C0","SSIAP"],["#FFFF00","Pointeau"],["#D3E4F7","ADS / caméra / prévol"],["#FFF2CC","CP"],["#E1E6E9","Repos"],["#C6E0B4","Dispo non posée"],["#6AA84F","Liseré vert : disponible, pas posé"],["#E4DCEF","Absence validée"],["#F4C7C3","Absent (pointage)"]].map(function(l){return'<span><i style="background:'+l[0]+'"></i>'+l[1]+"</span>"}).join("")+'<span>Pointillés : vient de CongésTeam</span><span>Trait orange : demande en attente ou demi-journée</span><span>Cadre vert : remplacement</span><span><b>'+(NARROW.matches?"Appui long sur une vacation puis glisser":"Glisser une vacation")+" sur un autre agent, même jour : il la reprend, l'autre passe en OFF (échange si les deux travaillent)</b></span></div>";
   var view=NARROW.matches?(S.view||"day"):"week";
   if(NARROW.matches)html+='<div class="row">'+[["day","Jour"],["week","Semaine"]].map(function(v){return'<button type="button" class="btn sm" aria-pressed="'+(view===v[0])+'" data-act="view" data-v="'+v[0]+'">'+v[1]+"</button>"}).join("")+"</div>";
   if(view==="day")return html+dayView(days,inM,marks);
@@ -811,6 +815,8 @@ function avLim(id){var l=(S.cibles.jh||{})[id]||{};return{m:l.m||AVLIM.m,a:l.a||
 /* "j" journée, "m" matin, "a" après-midi, "x" non ; set = valeur écrite pour ce jour (ou rien) */
 function dayAv(tp,txt,n){var v=parseDays(txt)[n];return v||(tp&&!/tous/i.test(txt)?"x":"j")}
 function avFits(v,s,e,lim){if(v==="j")return true;if(v==="x")return false;var a=toMin(s),b=toMin(e);if(b<=a)b+=1440;return v==="m"?b<=toMin(lim.m):a>=toMin(lim.a)}
+/* disponibilité à afficher sur une case libre du mois affiché : "j", "m", "a" ou rien */
+function avShown(ag,d){var t=avTxt(ag.id);if(!t||d.slice(0,7)!==S.month)return"";var v=parseDays(t)[+d.slice(8)]||(ag.fill&&ag.fill.tp&&/tous/i.test(t)?"j":"");return v==="x"?"":v}
 /* minimum d'heures à donner sur le mois, par personne (0 = aucun) */
 function hoursIn(v){var t=String(v==null?"":v).trim().replace(/\s/g,"").replace(",",".");return/^\d{1,3}(\.\d{1,2})?$/.test(t)?+t:null}
 function minOf(id){return+((S.cibles.m||{})[id]||0)}
