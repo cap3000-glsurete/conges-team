@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.24">
+<meta name="app-version" content="2.4.25">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -121,7 +121,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.4.24"></script>
+<script src="version.js?v=2.4.25"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js"></script>
@@ -521,7 +521,12 @@ function renderSheet(){
   var f=S.sheet,h="";if(!f){closeSheet();return}
   if(f.kind==="account"){
     var me=agent(S.me);
-    h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p>'+vPushAccount()+'<div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
+    h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p>'+vPushAccount()+'<div class="row"><button class="btn" data-act="pinform">Changer mon code</button></div><div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
+  }else if(f.kind==="pin"){
+    var mp=agent(S.me);
+    h='<h2>Changer mon code</h2><p class="small muted">4 chiffres ou plus, que toi seul connais. Tes autres appareils seront déconnectés.</p><input type="text" value="'+esc(mp?mp.name:"")+'" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">'+
+      '<label class="f">Code actuel<input type="password" inputmode="numeric" id="p-old" autocomplete="current-password"></label><label class="f">Nouveau code<input type="password" inputmode="numeric" id="p-new" autocomplete="new-password"></label><label class="f">Nouveau code, encore une fois<input type="password" inputmode="numeric" id="p-new2" autocomplete="new-password" data-enter="pinsave"></label>'+
+      '<p class="v bad" id="p-msg" role="alert" hidden></p><div class="row"><button class="btn pri" id="p-ok" data-act="pinsave">Enregistrer mon nouveau code</button><button class="btn" data-act="close">Annuler</button></div>';
   }else if(f.kind==="req"){
     h="<h2>Demande de congé ou d'absence</h2>";
     if(f.any)h+='<label class="f">Agent<select id="s-ag" data-f="agentId"><option value="">Choisir</option>'+actives().map(function(a){return'<option value="'+a.id+'"'+(a.id===f.agentId?" selected":"")+">"+esc(a.name)+"</option>"}).join("")+"</select></label>";
@@ -630,6 +635,21 @@ var A={
   close:function(){closeSheet()},
   retry:function(){S.neterr=false;render(true);load()},
   account:function(){openSheet({kind:"account"})},
+  pinform:function(){openSheet({kind:"pin"})},
+  pinsave:function(){
+    var v=function(i){return String($("#"+i).value||"").trim()},o=v("p-old"),n=v("p-new"),b=$("#p-ok");
+    function bad(t){var m=$("#p-msg");if(!m)return;m.textContent=t;m.hidden=false;b.disabled=false}
+    if(!o)return bad("Saisis ton code actuel.");
+    if(!/^[0-9]{4,64}$/.test(n))return bad("Le nouveau code doit faire au moins 4 chiffres.");
+    if(n!==v("p-new2"))return bad("Les deux nouveaux codes ne sont pas identiques.");
+    if(n===o)return bad("Choisis un code différent de l'actuel.");
+    b.disabled=true;
+    rpc("ct_pin_change",{p_token:S.token,p_old:o,p_new:n}).then(function(j){
+      if(j&&j.ok){closeSheet();toast("Ton nouveau code est enregistré.");return}
+      var e=j&&j.error;
+      if(e==="session"){doLogout(true);toast("Reconnecte-toi. Après 5 codes faux, l'appareil est bloqué un moment.");return}
+      bad(e==="oldpin"?"Code actuel incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.":e==="same"?"Choisis un code différent de l'actuel.":"Impossible d'enregistrer le code.")
+    },function(){bad("Connexion impossible. Vérifie ton réseau.")})},
   logout:function(){doLogout(false)},
   pushon:function(){
     if(P.busy||!P.sup)return;P.busy=true;

@@ -1,7 +1,8 @@
 {
-  "version": "2.4.24",
-  "date": "2026-12-26",
+  "version": "2.4.25",
+  "date": "2026-12-27",
   "nouveautes": [
-    "Planning : bouton « Changer mes couleurs », chacun choisit les siennes par type de vacation"
+    "Mon compte : bouton « Changer mon code »",
+    "Besoins du mois : « Horaires par poste » pour changer les horaires d'un poste sur tout le mois"
   ]
 }
