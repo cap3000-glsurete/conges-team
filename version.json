@@ -1,8 +1,9 @@
 {
-  "version": "2.5.1",
+  "version": "2.5.2",
   "date": "2026-12-29",
   "nouveautes": [
     "CongésTeam : « Mon planning », chaque agent peut voir et confirmer son planning (éteint tant que l'accès n'est pas ouvert)",
-    "Responsable : onglet « Plannings » pour publier et voir qui a confirmé"
+    "Responsable : onglet « Plannings » pour publier et voir qui a confirmé",
+    "Rappel la veille à 20 h aux agents qui ont accès à « Mon planning »"
   ]
 }

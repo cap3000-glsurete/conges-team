@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5.1">
+<meta name="app-version" content="2.5.2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -133,7 +133,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.5.1"></script>
+<script src="version.js?v=2.5.2"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js"></script>
@@ -343,7 +343,7 @@ function vPub(){
   return h}
 function vAccess(){
   var B=S.ac;if(!B){if(!S.acL){S.acL=true;var tk=S.token;rpc("ct_pub_state",{p_token:tk,p_month:pubM()}).then(function(j){S.acL=false;if(!j||j.error||tk!==S.token)return;S.ac=j.agents;render(true)},function(){S.acL=false})}}
-  return'<section class="card"><h3>Qui voit son planning</h3><p class="small muted">Allumé : la personne a l\'onglet « Mon planning » dans CongésTeam et doit confirmer chaque version que tu publies. Éteint : l\'onglet disparaît, rien n\'est effacé. Commence par une ou deux personnes de confiance.</p>'+
+  return'<section class="card"><h3>Qui voit son planning</h3><p class="small muted">Allumé : la personne a l\'onglet « Mon planning » dans CongésTeam et doit confirmer chaque version que tu publies. Elle reçoit aussi un rappel la veille à 20 h quand elle travaille le lendemain. Éteint : l\'onglet disparaît, rien n\'est effacé. Commence par une ou deux personnes de confiance.</p>'+
     (B?'<div class="list">'+B.map(function(a){return'<div class="item" style="align-items:center;flex-wrap:nowrap"><span class="t">'+esc(a.n)+'</span><button class="tog" role="switch" aria-checked="'+!!a.voit+'" aria-label="Mon planning pour '+esc(a.n)+'" data-act="pbacc" data-id="'+esc(a.id)+'"></button></div>'}).join("")+"</div>":'<p class="muted">Chargement…</p>')+"</section>"}
 
 /* ---------- Rappels de la date limite ---------- */
@@ -355,7 +355,7 @@ function vDeadline(){
 }
 function vPushCard(){
   if(!P.mob||P.on)return"";
-  var t="<h3>Notifications</h3>",w=(S.mp?"quand ton planning arrive ou change, et ":"")+"le 5, le 10 et le 15 du mois pour penser à poser tes congés avant le "+DEADLINE;
+  var t="<h3>Notifications</h3>",w=(S.mp?"quand ton planning arrive ou change, la veille à 20 h quand tu travailles le lendemain, et ":"")+"le 5, le 10 et le 15 du mois pour penser à poser tes congés avant le "+DEADLINE;
   if(P.ios&&!P.app)return'<section class="card">'+t+'<p class="small">Pour être prévenu sur ton iPhone '+w+' : dans Safari, touche Partager (sur les iPhone récents, il est derrière les trois points •••), choisis « Sur l\'écran d\'accueil », puis ouvre CongésTeam depuis la nouvelle icône.</p></section>';
   if(!P.sup)return"";
   if(P.perm==="denied")return'<section class="card">'+t+'<p class="small muted">Les notifications sont bloquées pour CongésTeam sur ce téléphone. Pour être prévenu, autorise-les dans les réglages du téléphone.</p></section>';
