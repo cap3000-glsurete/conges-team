@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.25">
+<meta name="app-version" content="2.4.26">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -185,6 +185,10 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 .seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}.seg button[data-v="0"][aria-pressed="true"]{background:#dde3e7;color:var(--ink)}
 .prow{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .crow{display:grid;grid-template-columns:1fr 52px 74px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.crow .cell{height:42px;cursor:default}.crow input{width:52px;height:42px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
+.page .btn.rpb,.btn.rpb{background:#138a4b;border-color:#138a4b;color:#fff;width:100%}
+.rpl{display:flex;flex-direction:column;gap:6px;margin-top:6px}.rprow{display:flex;flex-direction:column;gap:1px;text-align:left;padding:8px 12px;border:1px solid var(--line);border-left:5px solid #138a4b;border-radius:9px;background:var(--field);cursor:pointer}.rprow.org{border-left-color:#c07600}.rprow.red{border-left-color:#b1362d}.rprow>b{font-size:15px}
+.rprow[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:-1px;background:var(--soft)}.rpw{border-radius:5px;padding:1px 7px;margin-top:2px}.rpw.o{background:var(--warn-bg);color:var(--warn)}.rpw.r{background:var(--bad-bg);color:var(--bad)}
+.rpfoot{position:sticky;bottom:-20px;margin:auto -20px -20px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:default}
 .prow .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0002;margin-right:6px;vertical-align:-1px}
 .dch{display:flex;gap:4px;flex-wrap:wrap}.dch button{width:40px;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer;font-weight:600}
 .dch button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -197,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.25"></script>
+<script src="../version.js?v=2.4.26"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -791,7 +795,7 @@ function openEditor(a,d){
   drawEditor();
   var f=document.querySelector("#layer .chip[aria-pressed=true]")||document.querySelector("#layer button");if(f)f.focus();
 }
-function closeEditor(){S.draft=null;S.fill=null;S.nd=null;S.ag=null;S.cc=null;document.getElementById("layer").innerHTML=""}
+function closeEditor(){S.draft=null;S.fill=null;S.nd=null;S.ag=null;S.cc=null;S.rp=null;document.getElementById("layer").innerHTML=""}
 function preview(){
   var f=S.draft,o=build(f.a,f.d,f),ag=agent(f.a);
   if(typeof o==="string")return'<div class="warn o">'+esc(o)+"</div>";
@@ -808,6 +812,8 @@ function drawEditor(){
   h+="<div><h2>"+esc(ag.n)+'</h2><div class="muted">'+dlong(f.d)+"</div></div>";
   var key=f.a+"|"+f.d,x=S.abs[key];
   if(x)h+='<div class="warn o">CongésTeam : '+esc(leaveText(x))+(x.st==="approved"?", validé":x.st==="pending"?", en attente":", annulé")+(x.note?" — « "+esc(x.note)+" »":"")+(!S.cells[key]&&virt(key)?"<br>La case vient du congé. Si tu enregistres, ta saisie la remplace.":"")+"</div>";
+  var sv=S.cells[key];
+  if(sv&&((sv.k==="VAC")||(sv.k==="ABS"&&sv.s)))h+='<div><button type="button" class="btn rpb" data-act="rp-open">'+(sv.k==="ABS"?"Trouver un remplaçant":"Remplacer "+esc(ag.n))+'</button><div class="muted small" style="margin-top:4px">Affiche qui peut prendre '+sv.s+"–"+sv.e+(sv.p?" en "+PNAME[sv.p]:"")+" ce jour-là.</div></div>";
   h+='<div><b>Poste</b><div class="chips">'+POSTS.map(function(p){return'<button type="button" class="chip" style="background:'+p[2]+";color:"+p[3]+'" aria-pressed="'+(f.k==="VAC"&&f.p===p[0])+'" data-act="post" data-p="'+p[0]+'">'+p[1]+"</button>"}).join("")+"</div></div>";
   h+='<div class="chips">'+[["OFF","OFF",COL.OFF||"#D9D9D9"],["CP","CP",colOf("CP")],["FOR","Formation",colOf("FOR")],["FERME","Fermé","#fff"],["ABS","Absent","#F4C7C3"]].map(function(o){return'<button type="button" class="chip" style="background:'+o[2]+";color:"+inkOn(o[2])+'" aria-pressed="'+(f.k===o[0])+'" data-act="kind" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+"</div>";
   if(f.k==="VAC"){
@@ -1678,6 +1684,68 @@ function saveCell(a,d,fields,withUndo){
   });
 }
 
+/* ---------- Remplacer : qui peut prendre la vacation de cette case ? Rien n'est posé sans validation du responsable ---------- */
+function rpList(a,d){
+  var src=S.cells[a+"|"+d],cells=allCells(),wk=weekDays(monday(d)),md=monthDays(S.month),ok=[],al=[],no=[];
+  shownAgents().forEach(function(ag){
+    if(ag.id===a||ag.active===false)return;
+    var f=ag.fill||{},k=ag.id+"|"+d,cur=cells[k],x=S.abs[k],rank=src.p?+((f.p||{})[src.p]||0):1,why="";
+    function out(t){no.push({ag:ag,why:t})}
+    if(x&&x.st==="approved"&&!x.half)return out("absence validée ("+leaveText(x)+")");
+    if(cur&&cur.k==="VAC")return out("travaille déjà, "+cur.s+"–"+cur.e);
+    if(cur&&cur.k!=="OFF")return out({CP:"en CP",FOR:"en formation",FERME:"case « Fermé »",ABS:"noté absent"}[cur.k]||"pas libre");
+    if(cur&&cur.prot)return out("indispo protégée");
+    if(!rank)return out("ne fait pas "+PNAME[src.p]);
+    if(f.indispo&&f.indispo.indexOf(dow(d))>=0)return out("indisponible chaque "+DOW[dow(d)]);
+    var t=avTxt(ag.id),av=dayAv(f.tp,t,+d.slice(8));
+    if(t&&!avFits(av,src.s,src.e,avLim(ag.id)))return out(av==="x"?"pas disponible ce jour-là":av==="m"?"disponible le matin seulement":"disponible l'après-midi seulement");
+    var o=build(ag.id,d,{k:"VAC",p:src.p,s:src.s,e:src.e,pm:String(src.pm),hb:src.hb});if(!o||typeof o==="string")return;
+    /* alertes que cette vacation ajouterait à cette personne */
+    var own={},nx={};Object.keys(cells).forEach(function(q){if(cells[q].a===ag.id){own[q]=cells[q];nx[q]=cells[q]}});nx[k]=o;
+    var before=computeAlerts(own).map(function(z){return z.key});
+    var warn=computeAlerts(nx).filter(function(z){return z.a===ag.id&&before.indexOf(z.key)<0&&["court","poste","camrot"].indexOf(z.type)<0}).map(function(z){return{level:z.level,text:z.text}});
+    var ws=agentSum(ag,wk),ms=agentSum(ag,md),c=counted(o,ag),was=cur?counted(cur,ag):0,h=ms.h,cap=maxOf(ag.id),mn=minOf(ag.id);
+    if(cap!=null&&h+o.h>cap+0.01)warn.push({level:"o",text:"Dépasse son maximum du mois : "+hh(h+o.h)+" pour "+hh(cap)+"."});
+    if(x&&x.st==="pending"&&!warn.some(function(z){return/demande en attente/.test(z.text)}))warn.push({level:"o",text:"Demande en attente dans CongésTeam ("+leaveText(x)+")."});
+    if(f.tp&&!t)warn.push({level:"o",text:"Temps partiel : ses disponibilités du mois ne sont pas saisies."});
+    if(f.repos&&f.repos.indexOf(dow(d))>=0)warn.push({level:"o",text:"C'est son jour de repos préféré."});
+    if(o.p2==="CDP"&&!(f.p&&f.p.CDP))warn.push({level:"o",text:"Cette vacation ferme en chef de poste, et il n'a pas ce poste."});
+    var red=warn.some(function(z){return z.level==="r"}),it={ag:ag,rank:rank,warn:warn,red:red,w0:ws.h+ws.paid,w1:ws.h+ws.paid-was+c,m0:h,m1:h+o.h,low:mn&&h<mn-0.01,given:!!t&&av!=="x"};
+    (warn.length?al:ok).push(it);
+  });
+  function by(x,y){return(x.red-y.red)||(x.rank-y.rank)||((y.low?1:0)-(x.low?1:0))||(x.m0-y.m0)}
+  ok.sort(by);al.sort(by);return{ok:ok,al:al,no:no}}
+function openReplace(){var f=S.draft;if(!f)return;var src=S.cells[f.a+"|"+f.d];if(!src)return;
+  S.rp={a:f.a,d:f.d,sel:null,to:src.k==="ABS"?"ABS":"OFF",rpl:false,list:rpList(f.a,f.d)};S.draft=null;drawReplace()}
+function drawReplace(){
+  var R=S.rp,src=S.cells[R.a+"|"+R.d],A=agent(R.a),L=R.list,layer=document.getElementById("layer"),pn=layer.querySelector(".panel"),top=pn&&pn.dataset.rp?pn.scrollTop:0;
+  function row(it){var on=R.sel===it.ag.id;
+    return'<button type="button" class="rprow'+(it.red?" red":it.warn.length?" org":"")+'" aria-pressed="'+on+'" data-act="rp-sel" data-id="'+esc(it.ag.id)+'"><b>'+esc(it.ag.n)+'</b><span class="small">'+(src.p?PNAME[src.p]+" : "+LVSHORT[it.rank]:"")+(it.given?" · a donné sa dispo":"")+(it.low?" · sous son minimum d'heures":"")+'</span><span class="small muted">Semaine '+num(it.w0)+" → <b>"+hh(it.w1)+"</b> · mois "+num(it.m0)+" → "+hh(it.m1)+"</span>"+
+      it.warn.map(function(w){return'<span class="small rpw '+w.level+'">'+esc(w.text)+"</span>"}).join("")+"</button>"}
+  function sec(t,l){return l.length?"<div><h3>"+t+" ("+l.length+')</h3><div class="rpl">'+l.map(row).join("")+"</div></div>":""}
+  var sel=R.sel&&agent(R.sel);
+  layer.innerHTML='<div class="overlay" data-act="bg"><div class="panel" data-rp="1" role="dialog" aria-modal="true" aria-label="Remplacer"><div><h2>Remplacer '+esc(A.n)+'</h2><div class="muted">'+dlong(R.d)+" · <b>"+src.s+"–"+src.e+"</b>"+(src.p?" · "+PNAME[src.p]:"")+(src.p2?" → CDP":"")+"</div></div>"+
+    (L.ok.length||L.al.length?"":'<div class="warn o">Personne n\'est libre pour cette vacation. Regarde la liste ci-dessous : tu peux toujours forcer avec le glisser-déposer.</div>')+
+    sec("Peuvent le faire",L.ok)+sec("Possible, avec une alerte",L.al)+
+    (L.no.length?"<details"+(L.ok.length||L.al.length?"":" open")+'><summary><b>Pas disponibles ('+L.no.length+")</b></summary>"+L.no.map(function(x){return'<div class="lv"><b>'+esc(x.ag.n)+"</b><span>"+esc(x.why)+"</span></div>"}).join("")+"</details>":"")+
+    (src.k==="ABS"?'<div class="muted small">'+esc(A.n)+" reste noté absent.</div>":'<div><b>'+esc(A.n)+' passe en</b><div class="chips" style="margin-top:4px">'+[["OFF","OFF"],["ABS","Absent"]].map(function(o){return'<button type="button" class="chip" aria-pressed="'+(R.to===o[0])+'" data-act="rp-to" data-k="'+o[0]+'">'+o[1]+"</button>"}).join("")+'</div><div class="muted small" style="margin-top:4px">'+(R.to==="ABS"?"Ses heures sont retirées et l'absence est marquée sur sa fiche.":"Simple échange entre collègues : rien n'est marqué sur sa fiche.")+"</div></div>")+
+    '<label class="c"><input type="checkbox" id="rp-rpl"'+(R.rpl?" checked":"")+"> Marquer « Remplacement » sur la case du remplaçant</label>"+
+    '<div class="row rpfoot"><button type="button" class="btn pri" data-act="rp-ok" style="flex:1"'+(sel?"":" disabled")+">"+(sel?"Valider : "+esc(sel.n)+" remplace "+esc(A.n):"Choisis quelqu'un")+'</button><button type="button" class="btn" data-act="rp-back">Retour</button></div></div></div>';
+  layer.querySelector(".panel").scrollTop=top;
+}
+function rpAct(a,el){var R=S.rp;
+  if(a==="rp-open"){openReplace();return}
+  if(!R)return;var cb=document.getElementById("rp-rpl");if(cb)R.rpl=cb.checked;
+  if(a==="rp-sel"){R.sel=R.sel===el.dataset.id?null:el.dataset.id;drawReplace()}
+  else if(a==="rp-to"){R.to=el.dataset.k;drawReplace()}
+  else if(a==="rp-back"){S.rp=null;openEditor(R.a,R.d)}
+  else if(a==="rp-ok"){
+    var src=S.cells[R.a+"|"+R.d],tgt=S.cells[R.sel+"|"+R.d]||null,A=agent(R.a),B=agent(R.sel);if(!src||!B)return;
+    /* la note de l'absent (ex. malade) reste chez lui, jamais recopiée chez le remplaçant */
+    var nB=Object.assign(vacOf(src,tgt&&tgt.prot),{rpl:R.rpl,note:""}),nA=src.k==="ABS"?fieldsOf(src):R.to==="ABS"?{k:"ABS",s:src.s,e:src.e,p:src.p,pm:String(src.pm),prot:!!src.prot,note:src.note||""}:{k:"OFF",prot:!!src.prot,note:""};
+    closeEditor();giveVac(R.a,R.sel,R.d,nB,nA,src,tgt,B.n+" remplace "+A.n+" le "+dshort(R.d)+".")}
+}
+
 /* ---------- glisser-déposer : donner une vacation à un autre agent, le même jour ---------- */
 var DRAG=null,dragAt=0,MOVING=false;
 function vacOf(s,prot){return{k:"VAC",s:s.s,e:s.e,p:s.p,pm:String(s.pm),hb:!!s.hb,rpl:!!s.rpl,arr:"",dispo:false,prot:!!prot,note:s.note||""}}
@@ -1691,6 +1759,11 @@ function moveVac(a,b,d){
   if(why.length&&!window.confirm(B.n+" "+why.join(" et ")+", "+dlong(d)+".\n\nLui donner quand même la vacation de "+A.n+" ?"))return;
   var nB=vacOf(src,tgt&&tgt.prot),nA=swap?vacOf(tgt,src.prot):{k:"OFF",prot:!!src.prot,note:""};
   var msg=swap?"Échange du "+dshort(d)+" : "+A.n+" ↔ "+B.n+".":B.n+" reprend la vacation du "+dshort(d)+", "+A.n+" passe en OFF.";
+  giveVac(a,b,d,nB,nA,src,tgt,msg);
+}
+/* écrit les deux cases : B d'abord, puis A ; si A échoue, B est remis comme avant */
+function giveVac(a,b,d,nB,nA,src,tgt,msg){
+  var A=agent(a),B=agent(b);if(MOVING)return;
   MOVING=true;busy(a,d);busy(b,d);
   putCell(b,d,nB).then(function(r){
     if(r!==true){MOVING=false;render();if(typeof r==="string")toast(r);return}
@@ -1706,7 +1779,7 @@ function undoMove(a,b,d,bA,bB){
   putCell(a,d,fieldsOf(bA)).then(function(r){
     if(r!==true){MOVING=false;render();return}
     return putCell(b,d,fieldsOf(bB)).then(function(r2){MOVING=false;render();
-      toast(r2===true?"Glisser-déposer annulé.":"Annulation incomplète : vérifie la case de "+agent(b).n+".")});
+      toast(r2===true?"Annulé : les deux cases sont comme avant.":"Annulation incomplète : vérifie la case de "+agent(b).n+".")});
   }).catch(function(){MOVING=false;render()});
 }
 function dragStart(){
@@ -1820,6 +1893,7 @@ document.addEventListener("click",function(ev){
   else if(a==="needsave")saveNeeds(el);
   else if(/^ia-/.test(a))iaAct(a);
   else if(/^hz-/.test(a))hzAct(a,el);
+  else if(/^rp-/.test(a))rpAct(a,el);
   else if(a==="step"){S.fill.step=el.dataset.s;S.fill.prop=null;drawFill()}
   else if(a==="propose"){if(!S.fill.busy)runPropose()}
   else if(a==="fillgo")doFill(el);

@@ -1,8 +1,7 @@
 {
-  "version": "2.4.25",
-  "date": "2026-12-27",
+  "version": "2.4.26",
+  "date": "2026-12-29",
   "nouveautes": [
-    "Mon compte : bouton « Changer mon code »",
-    "Besoins du mois : « Horaires par poste » pour changer les horaires d'un poste sur tout le mois"
+    "Planning : bouton « Remplacer » dans une vacation, il montre qui peut la prendre"
   ]
 }
