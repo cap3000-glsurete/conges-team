@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.28">
+<meta name="app-version" content="2.5">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -108,6 +108,18 @@ textarea{min-height:64px;resize:vertical}
 .jr>span{flex:1;min-width:0}.jr details summary{cursor:pointer}.jr details div{color:var(--muted);font-size:13px;padding:2px 0}
 .jr-c{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px}
 .jr-c.planning{background:#e3eef8;color:#1f4f80}.jr-c.conges{background:#e2f4e7;color:#1d6b35}.jr-c.reglage{background:#fdeccf;color:#8a5200}.jr-c.connexion{background:#eee;color:#444}
+.lock{background:var(--accent);color:#fff;border-radius:14px;padding:26px 20px;display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+.lock h2{font-size:27px;line-height:1.15}.lock .btn{width:100%;max-width:420px;background:#fff;color:var(--accent);border:0;font-weight:700;font-size:17px;padding:15px}
+.ghost{filter:blur(6px);opacity:.5;pointer-events:none;user-select:none}
+.pnext{background:var(--accent);color:#fff;border-radius:12px;padding:12px 16px}.pnext b{font-family:var(--display);font-size:24px;line-height:1.2;display:block}
+.pwk{display:flex;justify-content:space-between;font-family:var(--display);font-weight:700;font-size:17px;margin:4px 2px 0}
+.pd{display:grid;grid-template-columns:78px 1fr auto;align-items:center;border-radius:8px;overflow:hidden;background:#eef2f3;min-height:44px;margin-top:4px}
+.pd>i{font-style:normal;font-weight:600;padding-left:10px;white-space:nowrap}.pd>span{align-self:stretch;display:flex;align-items:center;gap:2px 8px;padding:5px 10px;font-weight:600;flex-wrap:wrap}.pd>span em{font-style:normal;font-weight:500;font-size:13px}
+.pd>u{text-decoration:none;align-self:stretch;display:flex;align-items:center;padding-right:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.pd.r{color:var(--muted)}.pd.now>i{color:var(--accent);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.pd.m{outline:3px solid #e08a00;outline-offset:-1px}.pd.m small{grid-column:1/-1;background:#fbe9c6;color:#6d4000;font-size:14px;padding:5px 10px;font-weight:500}
+.cnt3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}.cnt3 div{padding:8px 4px;font-size:13px}.cnt3 b{display:block;font-family:var(--display);font-size:27px;line-height:1.1}
+.tog{width:50px;height:30px;border-radius:15px;border:0;background:#9aa6ac;position:relative;flex:none;cursor:pointer;padding:0}.tog:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}.tog[aria-checked="true"]{background:var(--ok)}.tog[aria-checked="true"]:after{left:23px}
 </style>
 </head>
 <body>
@@ -121,7 +133,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.4.28"></script>
+<script src="version.js?v=2.5"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js"></script>
@@ -217,7 +229,7 @@ function checkRange(ag,from,to,except){var bad=[],n=diff(from,to)+1;for(var i=0;
 function toast(m){var t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display="none"},4200)}
 
 /* ---------- Server ---------- */
-var ERR={trop:"Trop de demandes d'un coup. Attends un peu ou parle à ton responsable.",owner_only:"Seul le propriétaire de l'appli peut modifier un responsable ou son propre compte.",cfg:"Réglages refusés (trop longs ou incorrects).",hours:"Heures par semaine invalides (entre 1 et 48).",half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
+var ERR={planver:"Une version plus récente vient d'arriver : confirme celle-ci.",planok:"Ce planning est déjà confirmé.",relance:"Déjà relancé il y a moins de 10 minutes.",trop:"Trop de demandes d'un coup. Attends un peu ou parle à ton responsable.",owner_only:"Seul le propriétaire de l'appli peut modifier un responsable ou son propre compte.",cfg:"Réglages refusés (trop longs ou incorrects).",hours:"Heures par semaine invalides (entre 1 et 48).",half:"Le matin ou l'après-midi ne se choisit que pour une demande d'un seul jour.",session:"Session expirée, reconnecte-toi.",forbidden:"Action réservée au responsable.",overlap:"Il y a déjà une demande sur ces dates pour cet agent.",past:"La date de début est déjà passée.",dates:"Dates invalides (120 jours maximum par demande).",type:"Choisis un motif.",agent:"Agent introuvable ou inactif.",state:"Cette demande a déjà été traitée.",notfound:"Demande introuvable.",name:"Indique un nom (60 caractères maximum).",cp:"Solde de CP invalide.",cfg:"Critères invalides.",short:"Code trop court.",self:"Impossible sur ton propre compte.",role:"Rôle invalide.",status:"Décision invalide."};
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
 if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.innerHTML=""}}
 function call(fn,args){args=args||{};args.p_token=S.token;
@@ -232,13 +244,13 @@ function load(){
     S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
     S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
-    render();
+    render();loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();
   },function(){S.neterr=true;render()});
 }
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
-  setToken(null);S.ready=false;S.sheet=null;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
+  setToken(null);S.ready=false;S.sheet=null;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};
   startLogin();
 }
@@ -260,6 +272,79 @@ function startLogin(){
     render(true);
   },function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)});
 }
+
+/* ---------- Mon planning : ce que le responsable a publié, confirmé par l'agent ----------
+   Le serveur n'envoie que les vacations de la personne connectée, et rien du contenu avant la confirmation. */
+var monAt=0,PPOST={CDP:["Chef de poste","#FFC000"],SSIAP:["SSIAP","#0070C0","#fff"],PTX:["Pointeau","#FFFF00"],ADS:["ADS","#D3E4F7"],CAM:["Caméra","#D3E4F7"],PREVOL:["Prévol","#D3E4F7"]};
+function loadMon(force){
+  if(!S.token||(!force&&Date.now()-monAt<240000))return;monAt=Date.now();var tk=S.token;
+  rpc("ct_mon_planning",{p_token:tk}).then(function(j){if(!j||j.error||tk!==S.token)return;setMon(j);render()},function(){monAt=0})}
+function setMon(j){S.mp=j.on?j.months||[]:null;
+  if(!S.mp){if(S.tab==="plan")S.tab="cal";return}
+  if(!S.mpGo){S.mpGo=true;if(monTodo()&&S.tab==="cal"&&!S.sheet)S.tab="plan"}}
+function monTodo(){return(S.mp||[]).filter(function(m){return!m.ack}).length}
+function ymTxt(ym){return MOIS[+ym.slice(5)-1]+" "+ym.slice(0,4)}
+function de(ym){return(/^[ao]/.test(MOIS[+ym.slice(5)-1])?"d'":"de ")+MOIS[+ym.slice(5)-1]}
+function hTxt(n){return String(r2(+n)).replace(".",",")+" h"}
+function pmTxt(m){return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+pad(m%60):"")}
+function dayTxt(d,long){var x=pd(d);return(long?["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."])[x.getDay()]+" "+(x.getDate()===1&&long?"1er":x.getDate())}
+function cellTxt(c){if(!c)return"repos";
+  if(c.k==="VAC")return c.s+"–"+c.e+(c.p&&PPOST[c.p]?" "+PPOST[c.p][0]:"")+(c.rt?", retard "+pmTxt(c.rt):"")+(c.pm?", pause "+pmTxt(c.pm):"");
+  return{CP:"congés payés",FOR:"formation",FERME:"site fermé",ABS:"absent"+(c.s?" (prévu "+c.s+"–"+c.e+")":"")}[c.k]||(TYPES[c.t]||"absence").toLowerCase()}
+function pRow(d,c,ch){
+  var bg="",ink="",t="",e=[],h="";
+  if(!c)t="Repos";
+  else{
+    if(c.k==="VAC"){var P0=PPOST[c.p]||["","#D3E4F7"];bg=P0[1];ink=P0[2]||"";t=esc(c.s)+"–"+esc(c.e);if(P0[0])e.push(P0[0]+(c.p2==="CDP"?" / chef de poste":""));if(c.hb)e.push("en plus");if(c.rpl)e.push("remplacement");if(c.rt)e.push("retard "+pmTxt(c.rt))}
+    else if(c.k==="CP"){bg="#FFF2CC";t="Congés payés"}else if(c.k==="FOR"){bg="#FFC000";t="Formation"}else if(c.k==="FERME"){t="Site fermé"}
+    else if(c.k==="ABS"){bg="#F4C7C3";t="Absent";if(c.s)e.push("prévu "+esc(c.s)+"–"+esc(c.e))}
+    else{bg="#E4DCEF";t=esc(TYPES[c.t]||"Absence")}
+    if(+c.h)h=hTxt(c.h)}
+  var st=bg?' style="background:'+bg+(ink?";color:"+ink:"")+'"':"";
+  return'<div class="pd'+(c?"":" r")+(ch!==undefined?" m":"")+(d===today()?" now":"")+'"><i>'+dayTxt(d)+"</i><span"+st+">"+t+(e.length?" <em>"+e.join(", ")+"</em>":"")+"</span><u"+st+">"+h+"</u>"+(ch!==undefined?"<small>Avant : "+esc(cellTxt(ch))+"</small>":"")+"</div>"}
+function nextVac(){var T=today(),n=new Date(),now=pad(n.getHours())+":"+pad(n.getMinutes()),b=null;
+  (S.mp||[]).forEach(function(m){if(!m.data)return;Object.keys(m.data.cells).sort().forEach(function(d){var c=m.data.cells[d];if(b||d<T||(c.k!=="VAC"&&c.k!=="FOR")||(d===T&&c.e&&c.e>c.s&&c.e<=now))return;b={d:d,c:c}})});return b}
+function vPlan(){
+  var L=S.mp||[];if(!L.length)return'<section class="card"><h2>Mon planning</h2><p class="muted">Rien n\'est encore publié. Tu recevras une notification quand ton planning sera prêt.</p></section>';
+  var T=today().slice(0,7),has=function(f){return L.filter(f)[0]},m=has(function(x){return x.month===S.mpM})||has(function(x){return!x.ack})||has(function(x){return x.month===T})||L[L.length-1];
+  var h=L.length>1?'<div class="seg" role="group" aria-label="Mois">'+L.map(function(x){return'<button data-act="mpm" data-m="'+x.month+'" aria-selected="'+(x===m)+'">'+ymTxt(x.month).replace(/ \d+$/,"")+(x.ack?"":'<span class="badge">1</span>')+"</button>"}).join("")+"</div>":"";
+  if(!m.ack){
+    /* dessin flou sans aucune donnée : le vrai contenu n'est pas encore arrivé sur l'appareil */
+    var g="";for(var i=0;i<6;i++)g+='<div class="pd"><i>——</i><span'+(i%3?' style="background:#D3E4F7"':"")+">————————</span><u></u></div>";
+    return h+'<div class="lock"><h2>'+(m.upd?"Ton planning "+de(m.month)+" a changé":m.ver>1?"Ton planning "+de(m.month)+" a été mis à jour":"Ton planning "+de(m.month)+" est arrivé")+'</h2><p>Confirme que tu l\'as reçu pour l\'afficher.</p><button class="btn" data-act="mpack" data-m="'+m.month+'" data-v="'+m.ver+'">J\'ai pris connaissance</button><p class="small">La date et l\'heure sont envoyées à ton responsable.</p></div><div class="ghost" aria-hidden="true">'+g+"</div>"}
+  var D=m.data,ch=m.prev||{},nc=Object.keys(ch).length,nx=nextVac(),t=fmtDT(m.ack).split(" ");
+  if(nc)h+='<p class="note"><strong>'+nc+" jour"+(nc>1?"s ont":" a")+" changé.</strong> "+(nc>1?"Ils sont entourés":"Il est entouré")+" en orange.</p>";
+  h+='<div class="v ok"><strong>'+(m.upd?"Mise à jour confirmée":"Confirmé")+" le "+t[0]+" à "+t[1]+'</strong></div><div class="row between"><h2>'+ymTxt(m.month).replace(/^./,function(x){return x.toUpperCase()})+'</h2><span class="muted">Total : <strong style="color:var(--ink)">'+hTxt(D.total)+"</strong></span></div>";
+  if(nx)h+='<div class="pnext"><span class="small">Prochaine vacation</span><b>'+dayTxt(nx.d,true)+" "+MOIS[+nx.d.slice(5,7)-1]+(nx.c.s?", "+esc(nx.c.s)+"–"+esc(nx.c.e):"")+"</b>"+(nx.c.k==="FOR"?"Formation":(PPOST[nx.c.p]||["Vacation"])[0]+(nx.c.pm?", pause "+pmTxt(nx.c.pm):""))+"</div>";
+  var d=m.month+"-01",w=null;
+  while(d.slice(0,7)===m.month){var mo=addDays(d,-((pd(d).getDay()+6)%7));
+    if(mo!==w){if(w)h+="</div>";w=mo;var su=addDays(mo,6),x=su.slice(0,7)!==mo.slice(0,7);
+      h+='<div><div class="pwk"><span>Semaine du '+(x?mo.slice(8)+"/"+mo.slice(5,7):+mo.slice(8)===1?"1er":+mo.slice(8))+" au "+(x?su.slice(8)+"/"+su.slice(5,7):+su.slice(8))+"</span><span>"+hTxt(D.weeks[mo]||0)+"</span></div>"}
+    h+=pRow(d,D.cells[d],d in ch?ch[d]:undefined);d=addDays(d,1)}
+  return h+'</div><p class="small muted">Une erreur, une question ? Vois avec ton responsable. Il est prévenu que tu as reçu cette version.</p>'}
+
+/* ---------- Publication des plannings, côté responsable ---------- */
+function pubM(){if(!S.pbM){var t=today();S.pbM=+t.slice(8)>=20?addDays(t.slice(0,7)+"-28",7).slice(0,7):t.slice(0,7)}return S.pbM}
+function loadPub(){var m=pubM(),tk=S.token;if(!tk)return;rpc("ct_pub_state",{p_token:tk,p_month:m}).then(function(j){if(!j||j.error||tk!==S.token||m!==S.pbM)return;S.pb=j;render()},function(){})}
+function vPub(){
+  var m=pubM(),B=S.pb&&S.pb.month===m?S.pb:null,nm=ymTxt(m);
+  var h='<section class="card"><div class="row between"><button class="btn sm" data-act="pbm" data-d="-1" aria-label="Mois précédent">‹</button><h2>Planning '+esc(de(m)+" "+m.slice(0,4))+'</h2><button class="btn sm" data-act="pbm" data-d="1" aria-label="Mois suivant">›</button></div>';
+  if(!B)return h+'<p class="muted">Chargement…</p></section>';
+  var on=B.agents.filter(function(a){return a.voit}),ok=on.filter(function(a){return a.ack}),wait=on.filter(function(a){return a.ver&&!a.ack}),todo=on.filter(function(a){return a.ver?a.chg>0:a.jours>0}),off=B.agents.length-on.length;
+  if(!on.length)return h+'<p>Personne ne voit encore son planning dans l\'appli.</p><p class="small muted">'+(S.owner?"Choisis d'abord qui y a accès, dans Administration.":"Le propriétaire de l'appli choisit qui y a accès.")+"</p>"+(S.owner?'<button class="btn pri" data-act="sec" data-s="jr">Ouvrir Administration</button>':"")+"</section>";
+  h+='<div class="cnt3"><div class="v ok"><b>'+ok.length+"</b>"+(ok.length>1?"ont":"a")+' confirmé</div><div class="v bad"><b>'+wait.length+'</b>en attente</div><div class="v warn"><b>'+todo.length+"</b>à publier</div></div>";
+  if(todo.length)h+='<p class="small">Pas encore envoyé : '+todo.map(function(a){return"<strong>"+esc(a.n)+"</strong> ("+(a.ver?a.chg+" jour"+(a.chg>1?"s":"")+" changé"+(a.chg>1?"s":""):"première fois")+")"}).join(", ")+'. Les autres ne reçoivent rien.</p><button class="btn pri" data-act="pbsend">'+(on.some(function(a){return a.ver})?"Publier la mise à jour":"Publier le planning")+"</button>";
+  else h+='<p class="small muted">'+(on.some(function(a){return a.ver})?"Tout est à jour : les agents voient la dernière version.":"Le planning de ce mois est vide pour les agents qui ont l'accès.")+"</p>";
+  h+='</section><section class="card"><h2>Qui a confirmé</h2><div class="list">'+on.map(function(a){
+    var t=a.ack?fmtDT(a.ack):"";
+    return'<div class="item" style="align-items:center"><div class="grow"><div class="t">'+esc(a.n)+"</div>"+(a.ver?'<div class="small muted">'+(a.upd||a.ver>1?"mis à jour":"publié")+" le "+fmtDT(a.at)+(a.relance&&!a.ack?", relancé le "+fmtDT(a.relance):"")+"</div>":"")+(!a.pin?'<div class="small" style="color:var(--bad)">N\'a pas encore de code pour se connecter</div>':!a.push?'<div class="small" style="color:var(--warn)">Notifications pas activées : préviens-le</div>':"")+'</div><div class="row">'+
+      (!a.ver?'<span class="pill off">Pas publié</span>':a.ack?'<span class="pill ok">'+t.slice(0,5)+" à "+t.slice(11)+"</span>":'<span class="pill bad">Pas confirmé</span><button class="btn sm" data-act="pbrel" data-id="'+esc(a.id)+'">Relancer</button>')+"</div></div>"}).join("")+"</div>"+
+    (off?'<p class="small muted">'+off+" personne"+(off>1?"s n'ont":" n'a")+" pas l'accès : continue avec le PDF.</p>":"")+"</section>";
+  return h}
+function vAccess(){
+  var B=S.ac;if(!B){if(!S.acL){S.acL=true;var tk=S.token;rpc("ct_pub_state",{p_token:tk,p_month:pubM()}).then(function(j){S.acL=false;if(!j||j.error||tk!==S.token)return;S.ac=j.agents;render(true)},function(){S.acL=false})}}
+  return'<section class="card"><h3>Qui voit son planning</h3><p class="small muted">Allumé : la personne a l\'onglet « Mon planning » dans CongésTeam et doit confirmer chaque version que tu publies. Éteint : l\'onglet disparaît, rien n\'est effacé. Commence par une ou deux personnes de confiance.</p>'+
+    (B?'<div class="list">'+B.map(function(a){return'<div class="item" style="align-items:center;flex-wrap:nowrap"><span class="t">'+esc(a.n)+'</span><button class="tog" role="switch" aria-checked="'+!!a.voit+'" aria-label="Mon planning pour '+esc(a.n)+'" data-act="pbacc" data-id="'+esc(a.id)+'"></button></div>'}).join("")+"</div>":'<p class="muted">Chargement…</p>')+"</section>"}
 
 /* ---------- Rappels de la date limite ---------- */
 function vDeadline(){
@@ -311,10 +396,10 @@ function render(force){
   $("#who").innerHTML=(S.mgr?'<a class="who" href="planning/">Planning</a>':"")+'<button class="who" data-act="account">'+(me?esc(me.name)+(me.poste?" · "+esc(me.poste):""):"Mon compte")+"</button>";
   $("#notes").innerHTML=(S.neterr?'<p class="note">Connexion perdue : ce qui est affiché peut ne pas être à jour.</p>':"")+vDeadline();
   var pend=S.requests.filter(function(r){return r.status==="pending"}).length+(S.mgr?(S.swaps||[]).filter(function(x){return x.status==="accepted"||x.status==="proposed"}).length:0);
-  var tabs=[["cal","Calendrier"],["mes","Mes demandes"]];if(S.mgr)tabs.push(["mgr","Responsable"]);
+  var tabs=(S.mp?[["plan","Mon planning"]]:[]).concat([["cal","Calendrier"],["mes","Mes demandes"]]),mt=monTodo();if(S.mgr)tabs.push(["mgr","Responsable"]);
   $("#tabs").style.display="";
-  $("#tabs").innerHTML=tabs.map(function(t){return'<button role="tab" data-act="tab" data-t="'+t[0]+'" aria-selected="'+(S.tab===t[0])+'">'+t[1]+(t[0]==="mgr"&&pend?'<span class="badge">'+pend+"</span>":"")+"</button>"}).join("");
-  m.innerHTML=S.tab==="cal"?vCal():S.tab==="mes"?vPushCard()+vMes():vMgr();
+  $("#tabs").innerHTML=tabs.map(function(t){return'<button role="tab" data-act="tab" data-t="'+t[0]+'" aria-selected="'+(S.tab===t[0])+'">'+t[1]+(t[0]==="mgr"&&pend?'<span class="badge">'+pend+"</span>":t[0]==="plan"&&mt?'<span class="badge">'+mt+"</span>":"")+"</button>"}).join("");
+  m.innerHTML=S.tab==="plan"&&S.mp?vPushCard()+vPlan():S.tab==="cal"||S.tab==="plan"?vCal():S.tab==="mes"?vPushCard()+vMes():vMgr();
 }
 function vLogin(){
   var L=S.login,msg=L.msg?'<p class="v bad">'+esc(L.msg)+"</p>":"",h='<section class="card">';
@@ -398,7 +483,7 @@ function vMes(){
 }
 function vMgr(){
   var c=cfg();
-  var secs=[["dem","Demandes"],["rh","Envoi RH"],["eq","Équipe"],["cr","Critères"],["hi","Historique"]].concat(S.owner?[["jr","Administration"]]:[]);
+  var secs=[["dem","Demandes"],["pl","Plannings"],["rh","Envoi RH"],["eq","Équipe"],["cr","Critères"],["hi","Historique"]].concat(S.owner?[["jr","Administration"]]:[]);
   var h='<div class="seg">'+secs.map(function(s){return'<button data-act="sec" data-s="'+s[0]+'" aria-selected="'+(S.sec===s[0])+'">'+s[1]+"</button>"}).join("")+"</div>";
   if(S.sec==="dem"){
     var p=S.requests.filter(function(r){return r.status==="pending"}).sort(function(a,b){return(a.createdAt||"")<(b.createdAt||"")?-1:1});
@@ -417,6 +502,7 @@ function vMgr(){
       (swu.length?'<h3>Échanges validés à venir</h3><div class="list">'+swu.map(function(x){return'<div class="item"><div class="grow"><div class="small">'+swapLine(x)+'</div></div><button class="btn sm danger" data-act="swapcancel" data-id="'+x.id+'">Annuler</button></div>'}).join("")+"</div>":"")+"</section>";
     var T=today(),up=S.requests.filter(function(r){return r.status==="approved"&&r.to>=T}).sort(function(a,b){return a.from<b.from?-1:1});
     h+='<section class="card"><h3>Validés à venir</h3>'+(up.length?'<div class="list">'+up.map(function(r){return'<div class="item"><div class="grow"><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+reqLine(r)+'</div></div><div class="row"><button class="btn sm" data-act="retype" data-id="'+r.id+'">Motif</button><button class="btn sm danger" data-act="cancel" data-id="'+r.id+'">Annuler</button></div></div>'}).join("")+"</div>":'<p class="small muted">Aucun congé validé à venir.</p>')+"</section>";
+  }else if(S.sec==="pl"){h+=vPub();
   }else if(S.sec==="rh"){
     var ap=S.requests.filter(function(r){return r.status==="approved"}),todo=ap.filter(function(r){return!r.hrSentAt}).sort(function(a,b){return a.from<b.from?-1:1}),done=ap.filter(function(r){return r.hrSentAt}).sort(function(a,b){return a.hrSentAt<b.hrSentAt?1:-1});
     h+='<section class="card"><h2>À transmettre au RH</h2>';
@@ -439,6 +525,7 @@ function vMgr(){
       '<div class="row"><button class="btn sm" data-act="badd">Ajouter une période</button></div><button class="btn pri" data-act="crsave">Enregistrer les critères</button></section>';
   }else if(S.sec==="jr"&&S.owner){
     h+='<section class="card"><h2>Administration</h2><p class="small muted">Réservé à toi. Tu reçois une alerte sur ton téléphone pour : chaque nouvel appareil, chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h), et quand un autre responsable crée un responsable, change un rôle, efface un code ou supprime un agent. Les connexions sont dans le journal ci-dessous, catégorie « Connexions ».</p><div class="row"><button class="btn danger" data-act="killall">Tout déconnecter (sauf cet appareil)</button><button class="btn" data-act="jrcat" data-c="connexion">Voir les connexions</button></div></section>'+vVersion();
+    h+=vAccess();
     h+='<section class="card"><h3>Code d\'équipe</h3><p class="small muted">Demandé une fois sur chaque appareil. Si tu le changes, tout le monde devra saisir le nouveau.</p><label class="f">Nouveau code d\'équipe (6 caractères ou plus)<input type="text" id="c-team" autocomplete="off" spellcheck="false"></label><button class="btn" data-act="teamset" style="align-self:flex-start">Changer le code d\'équipe</button></section>';
     h+='<section class="card"><h3>Sauvegarde</h3><p class="small muted">Une copie complète est faite automatiquement chaque mercredi et chaque dimanche dans la base (les 12 dernières sont gardées), et une autre chaque nuit en dehors du serveur. Tu peux aussi télécharger une copie sur ton téléphone ou ton PC. Les codes des agents et le code d\'équipe n\'y figurent pas.</p><button class="btn" data-act="backup" style="align-self:flex-start">Télécharger une sauvegarde</button></section>';
     h+=snapView()+jrView();
@@ -620,7 +707,18 @@ function makePdf(rows,sws){sws=sws||[];
 /* ---------- Actions ---------- */
 var A={
   tab:function(d){S.tab=d.t;render(true)},
-  sec:function(d){S.sec=d.s;S.draft=null;if(d.s==="jr")S.jr.done=false;render(true)},
+  sec:function(d){S.sec=d.s;S.draft=null;if(d.s==="jr"){S.jr.done=false;S.ac=null}render(true);if(d.s==="pl")loadPub()},
+  mpm:function(d){S.mpM=d.m;render(true)},
+  mpack:function(d,el){el.disabled=true;var tk=S.token;rpc("ct_mon_ack",{p_token:tk,p_month:d.m,p_ver:+d.v}).then(function(j){if(tk!==S.token)return;
+    if(!j||j.error){if(j&&j.error==="session"){doLogout(true);return}el.disabled=false;toast(j&&ERR[j.error]||"Action refusée.");loadMon(true);return}
+    S.mpM=d.m;setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
+  pbm:function(d){var x=pubM(),y=+x.slice(0,4),m=+x.slice(5)+(+d.d);if(m<1){m=12;y--}if(m>12){m=1;y++}S.pbM=y+"-"+pad(m);render(true);loadPub()},
+  pbsend:function(d,el){var B=S.pb;if(!B)return;var t=B.agents.filter(function(a){return a.voit&&(a.ver?a.chg>0:a.jours>0)});
+    if(!confirm("Publier le planning "+de(B.month)+" à "+t.map(function(a){return a.n}).join(", ")+" ?\nIls reçoivent une notification et doivent confirmer."))return;
+    el.disabled=true;call("ct_pub_send",{p_month:B.month}).then(function(j){el.disabled=false;if(!j)return;S.pb=j;toast(j.sent?"Publié à "+j.sent+" personne"+(j.sent>1?"s":"")+".":"Rien de nouveau à publier.");render(true);loadMon(true)})},
+  pbrel:function(d,el){el.disabled=true;call("ct_pub_relance",{p_month:S.pb.month,p_agent:d.id}).then(function(j){el.disabled=false;if(!j)return;S.pb=j;toast("Rappel envoyé.");render(true)})},
+  pbacc:function(d,el){var on=el.getAttribute("aria-checked")!=="true";el.disabled=true;call("ct_pub_access",{p_agent:d.id,p_on:on}).then(function(j){el.disabled=false;if(!j)return;
+    (S.ac||[]).forEach(function(a){if(a.id===d.id)a.voit=on});S.pb=null;toast(on?"Accès ouvert.":"Accès fermé.");render(true);if(d.id===S.me)loadMon(true)})},
   jrcat:function(d){S.jr.cat=d.c;render(true)},
   snaplist:function(){var el=document.getElementById("snap-m");if(!el||!/^\d{4}-\d{2}$/.test(el.value)){toast("Choisis un mois.");return}S.snap.month=el.value;S.snap.items=null;snapLoad()},
   snapput:function(d,el){var K=S.snap,x=(K.items||[]).filter(function(y){return String(y.id)===String(d.id)})[0];if(!x||K.busy)return;
@@ -769,7 +867,7 @@ document.addEventListener("input",function(e){var el=e.target,d=el.dataset;
   else if(S.draft){if(d.d)S.draft[d.d]=el.value;else if(d.q!=null&&d.q!=="")S.draft.quotas[d.q]=el.value;else if(d.b!=null&&d.k)S.draft.blocked[+d.b][d.k]=el.value}});
 document.addEventListener("focusout",function(){if(S.dirty){S.dirty=false;setTimeout(function(){render()},60)}});
 document.addEventListener("submit",function(e){e.preventDefault()});
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet)load()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet){monAt=0;load()}});
 setInterval(function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet&&!S.draft)load()},60000);
 
 (function init(){
