@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5.4">
+<meta name="app-version" content="2.5.5">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -201,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.5.4"></script>
+<script src="../version.js?v=2.5.5"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -760,7 +760,7 @@ function loginView(){
   if(L.msg)h+='<div class="warn r">'+esc(L.msg)+"</div>";
   if(L.step==="team")h+='<form data-form="team" class="login" style="margin:0;padding:0;border:0"><label class="f">Code d\'équipe<input type="text" id="l-team" autocomplete="off"></label><button class="btn pri">Continuer</button></form>';
   else if(L.step==="names")h+='<p>Qui es-tu ?</p><div class="names">'+L.agents.map(function(a){return'<button type="button" class="btn" data-act="lpick" data-id="'+esc(a.id)+'">'+esc(a.name)+"</button>"}).join("")+"</div>";
-  else h+='<form data-form="pin" class="login" style="margin:0;padding:0;border:0"><p><b>'+esc(L.pick.name)+'</b></p><label class="f">Ton code<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password"></label><label class="c"><input type="checkbox" id="l-keep"> Se souvenir de moi</label><button class="btn pri">Entrer</button><button type="button" class="btn" data-act="lback">Retour</button></form>';
+  else h+='<form data-form="pin" class="login" style="margin:0;padding:0;border:0"><p><b>'+esc(L.pick.name)+'</b></p><label class="f">Ton code<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password"></label><label class="c"><input type="checkbox" id="l-keep"'+(store("ct_me")===L.pick.id?" checked":"")+'> Retenir mon nom sur cet appareil</label><button class="btn pri">Entrer</button><button type="button" class="btn" data-act="lback">Retour</button></form>';
   return h+"</div>";
 }
 function render(){
@@ -1946,7 +1946,7 @@ function store(k,v,ses){try{var s=ses?sessionStorage:localStorage;if(v===undefin
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);setColors({});closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
 function startLogin(){render();if(!S.team)return;
-  rpc("ct_team",{p_team:S.team}).then(function(j){if(j&&j.agents){S.login.agents=j.agents;S.login.step="names"}else{S.team=null;store("ct_team",null)}render()},
+  rpc("ct_team",{p_team:S.team}).then(function(j){if(j&&j.agents){S.login.agents=j.agents;S.login.step="names";var me=store("ct_me"),ma=me&&j.agents.filter(function(x){return x.id===me})[0];if(ma){S.login.pick=ma;S.login.step="pin"}}else{S.team=null;store("ct_team",null)}render()},
     function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render()})}
 function netFail(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render()}
 function submitTeam(){var v=document.getElementById("l-team").value.trim();if(!v)return;S.login.msg="";
@@ -1956,7 +1956,7 @@ function submitPin(){var L=S.login,a=L.pick,pin=document.getElementById("l-pin")
   if(pin.length<4){L.msg="Le code doit faire au moins 4 chiffres.";return render()}
   rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin,p_keep:keep}).then(function(j){
     if(j&&j.token&&j.must_change){L.msg="Tu as un code provisoire : ouvre d'abord CongésTeam pour choisir ton code, puis reviens ici.";return render()}
-    if(j&&j.token){setToken(j.token,keep);L.msg="";lastAct=Date.now();load();return}
+    if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);L.msg="";lastAct=Date.now();load();return}
     var e=j&&j.error;
     L.msg=e==="pin"?"Code incorrect. Encore "+j.left+" essai(s) avant blocage.":e==="locked"?"Connexion bloquée sur cet appareil"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.":e==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":e==="nopin"?"Pas encore de code : demande un code provisoire à ton responsable.":e==="expired"?"Code provisoire expiré : demande-en un nouveau.":"Connexion refusée.";render()},netFail)}
 /* 15 min sans rien faire = déconnexion (même règle que CongésTeam et que le serveur) */

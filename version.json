@@ -1,8 +1,7 @@
 {
-  "version": "2.5.4",
+  "version": "2.5.5",
   "date": "2026-12-29",
   "nouveautes": [
-    "Appli plus réactive : l'écran ne se redessine que si quelque chose a changé",
-    "Mon planning : en haut, seulement la vacation du jour"
+    "Connexion : la case s'appelle maintenant « Retenir mon nom sur cet appareil »"
   ]
 }
