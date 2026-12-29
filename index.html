@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5">
+<meta name="app-version" content="2.5.1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -133,7 +133,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.5"></script>
+<script src="version.js?v=2.5.1"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js"></script>
@@ -355,17 +355,17 @@ function vDeadline(){
 }
 function vPushCard(){
   if(!P.mob||P.on)return"";
-  var t="<h3>Rappels du "+DEADLINE+"</h3>";
-  if(P.ios&&!P.app)return'<section class="card">'+t+'<p class="small">Pour recevoir un rappel le 5, le 10 et le 15 du mois sur ton iPhone : touche le bouton Partager, choisis « Sur l\'écran d\'accueil », puis ouvre CongésTeam depuis la nouvelle icône.</p></section>';
+  var t="<h3>Notifications</h3>",w=(S.mp?"quand ton planning arrive ou change, et ":"")+"le 5, le 10 et le 15 du mois pour penser à poser tes congés avant le "+DEADLINE;
+  if(P.ios&&!P.app)return'<section class="card">'+t+'<p class="small">Pour être prévenu sur ton iPhone '+w+' : dans Safari, touche Partager (sur les iPhone récents, il est derrière les trois points •••), choisis « Sur l\'écran d\'accueil », puis ouvre CongésTeam depuis la nouvelle icône.</p></section>';
   if(!P.sup)return"";
-  if(P.perm==="denied")return'<section class="card">'+t+'<p class="small muted">Les notifications sont bloquées pour CongésTeam sur ce téléphone. Pour recevoir les rappels, autorise-les dans les réglages du téléphone.</p></section>';
-  return'<section class="card">'+t+'<p class="small">Reçois une notification le 5, le 10 et le 15 du mois pour penser à poser tes congés et indisponibilités avant le '+DEADLINE+'.</p><button class="btn pri" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les rappels</button></section>";
+  if(P.perm==="denied")return'<section class="card">'+t+'<p class="small muted">Les notifications sont bloquées pour CongésTeam sur ce téléphone. Pour être prévenu, autorise-les dans les réglages du téléphone.</p></section>';
+  return'<section class="card">'+t+'<p class="small">Sois prévenu '+w+'.</p><button class="btn pri" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les notifications</button></section>";
 }
 function vPushAccount(){
   if(!P.mob||!P.sup)return"";
-  if(P.on)return'<p class="small">Rappels du '+DEADLINE+' : activés sur ce téléphone.</p><button class="btn sm" data-act="pushoff" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Désactiver les rappels</button>";
-  if(P.perm==="denied")return'<p class="small muted">Rappels du '+DEADLINE+' : notifications bloquées dans les réglages du téléphone.</p>';
-  return'<p class="small">Rappels du '+DEADLINE+' : désactivés sur ce téléphone.</p><button class="btn sm" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les rappels</button>";
+  if(P.on)return'<p class="small">Notifications activées sur ce téléphone.</p><button class="btn sm" data-act="pushoff" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Désactiver les notifications</button>";
+  if(P.perm==="denied")return'<p class="small muted">Notifications bloquées dans les réglages du téléphone.</p>';
+  return'<p class="small">Notifications désactivées sur ce téléphone.</p><button class="btn sm" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les notifications</button>";
 }
 function b64u(s){var b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function pushInit(){
@@ -758,8 +758,8 @@ var A={
       return navigator.serviceWorker.ready;
     }).then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)})})
     }).then(function(sub){P.sub=sub;return call("ct_push_subscribe",{p_sub:sub.toJSON()})
-    }).then(function(j){if(j){P.on=true;P.synced=true;toast("Rappels activés sur ce téléphone.")}
-    }).catch(function(){toast(P.perm==="denied"?"Notifications refusées. Tu peux les autoriser dans les réglages du téléphone.":P.perm==="granted"?"Activation impossible pour le moment. Réessaie plus tard.":"Rappels non activés.")
+    }).then(function(j){if(j){P.on=true;P.synced=true;toast("Notifications activées sur ce téléphone.")}
+    }).catch(function(){toast(P.perm==="denied"?"Notifications refusées. Tu peux les autoriser dans les réglages du téléphone.":P.perm==="granted"?"Activation impossible pour le moment. Réessaie plus tard.":"Notifications non activées.")
     }).then(pushDone);
   },
   pushoff:function(){
@@ -767,7 +767,7 @@ var A={
     Promise.resolve(s?s.unsubscribe():true).catch(function(){}).then(function(){
       P.on=false;P.sub=null;P.synced=false;
       if(ep)call("ct_push_unsubscribe",{p_endpoint:ep});
-      toast("Rappels désactivés sur ce téléphone.");
+      toast("Notifications désactivées sur ce téléphone.");
     }).then(pushDone);
   },
   /* login */
