@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.4.27">
+<meta name="app-version" content="2.4.28">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -201,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.4.27"></script>
+<script src="../version.js?v=2.4.28"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -1630,10 +1630,10 @@ function toast(msg,undo){var b=document.getElementById("toastbox");undoFn=undo||
   b.innerHTML='<div class="toast"><span>'+esc(msg)+"</span>"+(undo?'<button type="button" data-act="undo">Annuler la saisie</button>':"")+"</div>";
   clearTimeout(toastT);toastT=setTimeout(function(){b.innerHTML="";undoFn=null},undo?9000:4000)}
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(args||{})}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
-var ERR={nom:"Nom vide ou trop long (40 caractères au plus).",nom_pris:"Ce nom est déjà utilisé par un autre agent.",postes:"Postes incorrects.",jours:"Jours incorrects.",data:"Réglage incorrect.",ordre:"Ordre incorrect : recharge la page et réessaie.",deja:"Cet agent est déjà dans le planning.",session:"Session expirée, reconnecte-toi.",forbidden:"Le planning est réservé au responsable.",agent:"Agent inconnu du planning.",times:"Heures incorrectes.",pause:"Pause incorrecte.",date:"Date incorrecte."};
+var ERR={change:"Quelqu'un d'autre vient de modifier ce planning : rien n'a été écrasé. Il est rechargé, regarde et recommence.",nom:"Nom vide ou trop long (40 caractères au plus).",nom_pris:"Ce nom est déjà utilisé par un autre agent.",postes:"Postes incorrects.",jours:"Jours incorrects.",data:"Réglage incorrect.",ordre:"Ordre incorrect : recharge la page et réessaie.",deja:"Cet agent est déjà dans le planning.",session:"Session expirée, reconnecte-toi.",forbidden:"Le planning est réservé au responsable.",agent:"Agent inconnu du planning.",times:"Heures incorrectes.",pause:"Pause incorrecte.",date:"Date incorrecte."};
 if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.innerHTML=""}}
 function call(fn,args){args.p_token=S.token;
-  return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")logout(ERR[j.error]);else if(j.error==="forbidden"){S.token=null;closeEditor();S.login={step:"team",agents:[],pick:null,msg:ERR.forbidden};startLogin()}else toast(ERR[j.error]||"Action refusée.");return null}return j},
+  return rpc(fn,args).then(function(j){if(j&&j.error){if(j.error==="session")logout(ERR[j.error]);else if(j.error==="forbidden"){S.token=null;closeEditor();S.login={step:"team",agents:[],pick:null,msg:ERR.forbidden};startLogin()}else{toast(ERR[j.error]||"Action refusée.");if(j.error==="change")load()}return null}return j},
     function(){toast("Connexion impossible : rien n'a été enregistré. Réessaie.");return null})}
 function apply(data){
   if(data.couleurs)setColors(data.couleurs);
@@ -1656,23 +1656,22 @@ function load(){
   if(DEMO){demoLoad(S.month);render();return Promise.resolve()}
   if(!S.token){render();return Promise.resolve()}
   var m=S.month;S.loading=true;render();
-  return call("ct_plan_get",{p_month:m}).then(function(j){if(m!==S.month)return;S.loading=false;if(j)apply(j);render()});
+  return call("ct_plan_get",{p_month:m}).then(function(j){if(m!==S.month)return;S.loading=false;lastLoad=Date.now();if(j)apply(j);render()});
 }
 /* a saved cell back to editor fields (to restore it) */
 function fieldsOf(s){return s?Object.assign({},s,{pm:String(s.pm),arr:s.rt?hm(toMin(s.s)+s.rt):""}):null}
-/* writes one cell, no screen refresh: true, false (refused, already said) or an error text. fields = null empties the cell */
-function putCell(a,d,fields){
-  var o=fields?build(a,d,fields):null;
-  if(typeof o==="string")return Promise.resolve(o);
-  function done(shift){
-    var k=a+"|"+d;if(shift){shift.h=+shift.h;shift.pm=+shift.pm;S.cells[k]=shift}else delete S.cells[k];
-    if(DEMO){if(shift)demoStore.cells[k]=shift;else delete demoStore.cells[k]}
-    return true;
-  }
-  if(DEMO)return Promise.resolve(done(o));
-  var p=o?{k:o.k,s:o.s,e:o.e,p:o.p,pm:o.k==="VAC"||(o.k==="ABS"&&o.s)?o.pm:null,hb:o.hb,rpl:o.rpl,rt:o.rt,dispo:o.dispo,prot:o.prot,note:o.note}:{k:""};
-  return call("ct_plan_save",{p_agent:a,p_jour:d,p:p}).then(function(j){return j?done(j.shift):false});
-}
+/* enregistre une ou plusieurs cases d'un coup : tout passe ou rien. true, false (refusé, déjà dit) ou un texte d'erreur. f = null vide la case.
+   « was » = ce que l'écran affichait : si quelqu'un d'autre a changé la case entre-temps, le serveur refuse et on recharge */
+var EDITS=0;
+function putMany(list){
+  var objs=list.map(function(x){return{a:x.a,d:x.d,o:x.f?build(x.a,x.d,x.f):null}}),bad=objs.filter(function(x){return typeof x.o==="string"})[0];
+  if(bad)return Promise.resolve(bad.o);
+  EDITS++;
+  function done(sh){objs.forEach(function(x,i){var k=x.a+"|"+x.d,c=sh?sh[i]:x.o;if(c){c.h=+c.h;c.pm=+c.pm;S.cells[k]=c}else delete S.cells[k];if(DEMO){if(c)demoStore.cells[k]=c;else delete demoStore.cells[k]}});return true}
+  if(DEMO)return Promise.resolve(done());
+  return call("ct_plan_save_many",{p_cells:objs.map(function(x){var o=x.o,w=S.cells[x.a+"|"+x.d];
+    return{a:x.a,d:x.d,was:w?{k:w.k,s:w.s,e:w.e,p:w.p}:null,p:o?{k:o.k,s:o.s,e:o.e,p:o.p,pm:o.k==="VAC"||(o.k==="ABS"&&o.s)?o.pm:null,hb:o.hb,rpl:o.rpl,rt:o.rt,dispo:o.dispo,prot:o.prot,note:o.note}:{k:""}}})}).then(function(j){return j?done(j.shifts):false})}
+function putCell(a,d,fields){return putMany([{a:a,d:d,f:fields}])}
 function saveCell(a,d,fields,withUndo){
   var before=S.cells[a+"|"+d]||null;
   return putCell(a,d,fields).then(function(r){
@@ -1709,6 +1708,7 @@ function rpList(a,d){
     if(x&&x.st==="pending"&&!warn.some(function(z){return/demande en attente/.test(z.text)}))warn.push({level:"o",text:"Demande en attente dans CongésTeam ("+leaveText(x)+")."});
     if(f.tp&&!t)warn.push({level:"o",text:"Temps partiel : ses disponibilités du mois ne sont pas saisies."});
     if(f.repos&&f.repos.indexOf(dow(d))>=0)warn.push({level:"o",text:"C'est son jour de repos préféré."});
+    var af=Object.assign({},cells);af[k]=o;rpProf(af,ag,o,d).forEach(function(t){warn.push({level:"o",text:t.charAt(0).toUpperCase()+t.slice(1)})});
     if(trameKo(cells,ag,o,d))warn.push({level:"o",text:"Inverse la trame semaine A / semaine B."});
     if(o.p2==="CDP"&&!(f.p&&f.p.CDP))warn.push({level:"o",text:"Cette vacation ferme en chef de poste, et il n'a pas ce poste."});
     var red=warn.some(function(z){return z.level==="r"}),it={ag:ag,rank:rank,warn:warn,red:red,w0:ws.h+ws.paid,w1:ws.h+ws.paid-was+c,m0:h,m1:h+o.h,low:mn&&h<mn-0.01,given:!!t&&av!=="x"};
@@ -1716,6 +1716,14 @@ function rpList(a,d){
   });
   function by(x,y){return(x.red-y.red)||(x.rank-y.rank)||((y.low?1:0)-(x.low?1:0))||(x.m0-y.m0)}
   ok.sort(by);al.sort(by);return{ok:ok,al:al,no:no}}
+/* réglages du profil que cette vacation bouscule. cells = le planning APRÈS le changement */
+function rpProf(cells,g,v,d){
+  var f=g.fill||{},w=[],mn=minOf(g.id);
+  if(v.p==="CDP"&&v.s==="07:00"&&f.ouvre&&f.ouvre.length&&f.ouvre.indexOf(dow(d))<0)w.push("n'ouvre en chef de poste que le "+daysTxt(f.ouvre)+".");
+  if(v.p==="CDP"&&v.s==="07:00"&&v.e==="19:00"&&!f.long)w.push("ne fait pas les journées longues de chef de poste.");
+  if(f.garde&&f.garde.indexOf(dow(d))>=0&&!monthDays(S.month).some(function(x){return f.garde.indexOf(dow(x))>=0&&!isWork(cells[g.id+"|"+x])}))w.push("n'aurait plus aucun repos le "+daysTxt(f.garde)+" dans le mois.");
+  return w}
+function opensKo(g,v,d){var f=g.fill||{};return v.p==="CDP"&&v.s==="07:00"&&!!f.ouvre&&f.ouvre.length>0&&f.ouvre.indexOf(dow(d))<0}
 /* trame A/B : lequel des deux SSIAP principaux a les matins de la semaine w (même calcul que « Remplir le mois ») */
 function trameAM(cells,w){
   var alt=candidates("SSIAP").filter(function(b){return b.fill.alterne});if(alt.length<2)return null;
@@ -1747,14 +1755,18 @@ function rpChains(a,d,useA,ms){
     if(c&&c.k==="VAC"&&(c.rt||!c.p))return 0;
     if(f.indispo&&f.indispo.indexOf(dow(x))>=0)return 0;
     var t=avTxt(g.id);if(t&&!avFits(dayAv(f.tp,t,+x.slice(8)),v.s,v.e,avLim(g.id)))return 0;
-    if(trameKo(base,g,v,x))return 0;
+    if(trameKo(base,g,v,x)||opensKo(g,v,x))return 0;
     return v.p?+((f.p||{})[v.p]||0):1}
+  function hb0(id){return id in hb?hb[id]:monthHours(base,id)}
   function finish(mv,ch){
     var sig=Object.keys(ch).map(function(id){return id+JSON.stringify(Object.keys(ch[id]).sort().map(function(x){return x+ch[id][x].k+ch[id][x].s+ch[id][x].e+ch[id][x].p}))}).sort().join();
     if(seen[sig])return;seen[sig]=1;
-    var warn=[],sc=mv.length*10;
+    var warn=[],sc=mv.length*10,C=Object.assign({},base);
+    Object.keys(ch).forEach(function(id){Object.keys(ch[id]).forEach(function(x){C[id+"|"+x]=ch[id][x]})});
+    Object.keys(ch).forEach(function(id){var g=agent(id),m=minOf(id),h=monthHours(C,id);if(m&&h<m-0.01&&h<hb0(id)-0.01)warn.push(g.n+" : passe sous son minimum du mois ("+hh(h)+" pour "+hh(m)+").")});
     mv.forEach(function(m){var g=m.g,f=g.fill||{};sc+=(m.rank-1)*3;
       ev(g,ch[g.id]).org.forEach(function(t){if(warn.indexOf(g.n+" : "+t)<0)warn.push(g.n+" : "+t)});
+      rpProf(C,g,m.v,m.d).forEach(function(t){warn.push(g.n+" : "+t)});
       if(f.tp&&!avTxt(g.id))warn.push(g.n+" : temps partiel, ses disponibilités du mois ne sont pas saisies.");
       if(f.repos&&f.repos.indexOf(dow(m.d))>=0)warn.push(g.n+" : le "+DOW[dow(m.d)]+" est son jour de repos préféré.");
       if(m.v.p2==="CDP"&&!(f.p&&f.p.CDP))warn.push(g.n+" : cette vacation ferme en chef de poste, et ce n'est pas un de ses postes.");
@@ -1787,8 +1799,7 @@ function rpChains(a,d,useA,ms){
         var A=agent(a),ra=can(A,w,y);if(!ra)continue;
         var mg={},ma={};mg[d]=build(g.id,d,vacOf(src));mg[y]=off(g.id,y);ma[d]=off(a,d);ma[y]=build(a,y,vacOf(w));
         if(ev(g,mg).ok&&ev(A,ma).ok){var c={};c[g.id]=mg;c[a]=ma;finish([{g:g,d:d,v:src,from:a,rank:rank},{g:A,d:y,v:w,from:g.id,rank:ra}],c)}}})}
-  var n1=sols.length;
-  [2,3,4].forEach(function(L){if(L>2&&sols.length>=(L===3?4:1)||late)return;step(src,d,a,L,[],ch0)});
+   [2,3,4].forEach(function(L){if(L>2&&sols.length>=(L===3?4:1)||late)return;step(src,d,a,L,[],ch0)});
   sols=sols.filter(function(z){return z.mv.length>1}).sort(function(x,y){return x.sc-y.sc});
   /* dernier contrôle, sur le planning entier : aucune alerte rouge en plus */
   var b0=computeAlerts(base).map(function(z){return z.key}),by={},out=[];
@@ -1811,13 +1822,6 @@ function rpChainHtml(){var R=S.rp,c=R.ch,h='<div><h3>Avec des échanges</h3>';
       z.mv.map(function(m){return'<span class="rpm"><b>'+dshort(m.d)+"</b> "+esc(m.g.n)+" prend "+m.v.s+"–"+m.v.e+(m.v.p?" "+PNAME[m.v.p]:"")+" de "+esc(agent(m.from).n)+"</span>"}).join("")+
       '<span class="small muted">'+ids.map(function(id){var w=weekDays(monday(z.mv.filter(function(m){return m.g.id===id})[0].d)),g=agent(id);function t(C){return w.reduce(function(q,x){return q+counted(C[id+"|"+x],g)},0)}return esc(g.n)+" : semaine "+num(t(allCells()))+" → "+hh(t(z.cells))}).join(" · ")+"</span>"+
       z.warn.map(function(t){return'<span class="small rpw o">'+esc(t)+"</span>"}).join("")+"</button>"}).join("")+"</div></div>"}
-/* enregistre plusieurs cases d'un coup : tout passe ou rien */
-function putMany(list){
-  var objs=list.map(function(x){return{a:x.a,d:x.d,o:x.f?build(x.a,x.d,x.f):null}});
-  if(objs.some(function(x){return typeof x.o==="string"}))return Promise.resolve(false);
-  function done(sh){objs.forEach(function(x,i){var k=x.a+"|"+x.d,c=sh?sh[i]:x.o;if(c){c.h=+c.h;c.pm=+c.pm;S.cells[k]=c}else delete S.cells[k];if(DEMO){if(c)demoStore.cells[k]=c;else delete demoStore.cells[k]}});return true}
-  if(DEMO)return Promise.resolve(done());
-  return call("ct_plan_save_many",{p_cells:objs.map(function(x){var o=x.o;return{a:x.a,d:x.d,p:o?{k:o.k,s:o.s,e:o.e,p:o.p,pm:o.k==="VAC"||(o.k==="ABS"&&o.s)?o.pm:null,hb:o.hb,rpl:o.rpl,rt:o.rt,dispo:o.dispo,prot:o.prot,note:o.note}:{k:""}}})}).then(function(j){return j?done(j.shifts):false})}
 function rpApply(R){
   var z=R.ch.list[R.sol],src=S.cells[R.a+"|"+R.d],list=[],back=[];
   Object.keys(z.ch).forEach(function(id){Object.keys(z.ch[id]).forEach(function(x){
@@ -1827,8 +1831,8 @@ function rpApply(R){
   if(src.k==="VAC"&&R.to==="ABS"){list.push({a:R.a,d:R.d,f:{k:"ABS",s:src.s,e:src.e,p:src.p,pm:String(src.pm),prot:!!src.prot,note:src.note||""}});back.push({a:R.a,d:R.d,f:fieldsOf(src)})}
   if(MOVING)return;MOVING=true;closeEditor();list.forEach(function(x){busy(x.a,x.d)});
   function fin(){MOVING=false;render()}
-  putMany(list).then(function(ok){fin();if(!ok)return;
-    toast("Vacation du "+dshort(R.d)+" couverte, "+z.mv.length+" changements faits"+(DEMO?" (essai)":"")+".",function(){if(MOVING)return;MOVING=true;putMany(back).then(function(k){fin();if(k)toast("Annulé : tout est comme avant.")}).catch(fin)})}).catch(fin)}
+  putMany(list).then(function(ok){fin();if(ok!==true){if(ok)toast(ok);return}
+    toast("Vacation du "+dshort(R.d)+" couverte, "+z.mv.length+" changements faits"+(DEMO?" (essai)":"")+".",function(){if(MOVING)return;MOVING=true;putMany(back).then(function(k){fin();if(k===true)toast("Annulé : tout est comme avant.")}).catch(fin)})}).catch(fin)}
 function openReplace(){var f=S.draft;if(!f)return;var src=S.cells[f.a+"|"+f.d];if(!src)return;
   S.rp={a:f.a,d:f.d,sel:null,to:src.k==="ABS"?"ABS":"OFF",rpl:false,list:rpList(f.a,f.d)};S.draft=null;if(!S.rp.list.ok.length)rpSearch();else drawReplace()}
 function drawReplace(){
@@ -1863,6 +1867,15 @@ function rpAct(a,el){var R=S.rp;
     closeEditor();giveVac(R.a,R.sel,R.d,nB,nA,src,tgt,B.n+" remplace "+A.n+" le "+dshort(R.d)+".")}
 }
 
+/* recharge le mois sans gêner : au retour sur la page et toutes les 3 min si on travaille dessus */
+var lastLoad=0;
+function refresh(){
+  if(DEMO||!S.token||S.loading||MOVING||DRAG||document.hidden||document.getElementById("layer").innerHTML||Date.now()-lastLoad<60000)return;
+  var m=S.month,n=EDITS;lastLoad=Date.now();
+  rpc("ct_plan_get",{p_token:S.token,p_month:m}).then(function(j){
+    if(!j||j.error||m!==S.month||n!==EDITS||MOVING||DRAG||S.loading||!S.token||document.getElementById("layer").innerHTML)return;apply(j);
+    var f=document.activeElement;if(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName))return;render()}).catch(function(){})}
+
 /* ---------- glisser-déposer : donner une vacation à un autre agent, le même jour ---------- */
 var DRAG=null,dragAt=0,MOVING=false;
 function vacOf(s,prot){return{k:"VAC",s:s.s,e:s.e,p:s.p,pm:String(s.pm),hb:!!s.hb,rpl:!!s.rpl,arr:"",dispo:false,prot:!!prot,note:s.note||""}}
@@ -1878,26 +1891,17 @@ function moveVac(a,b,d){
   var msg=swap?"Échange du "+dshort(d)+" : "+A.n+" ↔ "+B.n+".":B.n+" reprend la vacation du "+dshort(d)+", "+A.n+" passe en OFF.";
   giveVac(a,b,d,nB,nA,src,tgt,msg);
 }
-/* écrit les deux cases : B d'abord, puis A ; si A échoue, B est remis comme avant */
+/* écrit les deux cases ensemble : tout passe ou rien */
 function giveVac(a,b,d,nB,nA,src,tgt,msg){
-  var A=agent(a),B=agent(b);if(MOVING)return;
-  MOVING=true;busy(a,d);busy(b,d);
-  putCell(b,d,nB).then(function(r){
-    if(r!==true){MOVING=false;render();if(typeof r==="string")toast(r);return}
-    return putCell(a,d,nA).then(function(r2){
-      if(r2===true){MOVING=false;render();toast(msg+(DEMO?" (essai)":""),function(){undoMove(a,b,d,src,tgt)});return}
-      return putCell(b,d,fieldsOf(tgt)).then(function(r3){MOVING=false;render();
-        toast(r3===true?"Connexion coupée : rien n'a changé. Réessaie.":"Attention : la vacation du "+dshort(d)+" est peut-être en double ("+A.n+" et "+B.n+"). Vérifie les deux cases.")});
-    });
-  }).catch(function(){MOVING=false;render()});
+  if(MOVING)return;MOVING=true;busy(a,d);busy(b,d);
+  function fin(){MOVING=false;render()}
+  putMany([{a:b,d:d,f:nB},{a:a,d:d,f:nA}]).then(function(r){fin();if(typeof r==="string")toast(r);
+    if(r===true)toast(msg+(DEMO?" (essai)":""),function(){undoMove(a,b,d,src,tgt)})}).catch(fin);
 }
 function undoMove(a,b,d,bA,bB){
   if(MOVING)return;MOVING=true;busy(a,d);busy(b,d);
-  putCell(a,d,fieldsOf(bA)).then(function(r){
-    if(r!==true){MOVING=false;render();return}
-    return putCell(b,d,fieldsOf(bB)).then(function(r2){MOVING=false;render();
-      toast(r2===true?"Annulé : les deux cases sont comme avant.":"Annulation incomplète : vérifie la case de "+agent(b).n+".")});
-  }).catch(function(){MOVING=false;render()});
+  function fin(){MOVING=false;render()}
+  putMany([{a:a,d:d,f:fieldsOf(bA)},{a:b,d:d,f:fieldsOf(bB)}]).then(function(r){fin();if(r===true)toast("Annulé : les deux cases sont comme avant.");else if(typeof r==="string")toast(r)}).catch(fin);
 }
 function dragStart(){
   var g=DRAG;if(!g||g.on)return;g.on=true;clearTimeout(g.timer);g.timer=null;
@@ -1960,7 +1964,8 @@ var IDLE_MIN=15,lastAct=Date.now(),lastTouch=0;
 function idleCheck(){if(S.token&&Date.now()-lastAct>IDLE_MIN*60000)logout("Déconnecté après "+IDLE_MIN+" min d'inactivité.")}
 function touchSrv(){if(!S.token||Date.now()-lastTouch<240000)return;lastTouch=Date.now();rpc("ct_touch",{p_token:S.token}).then(function(j){if(j&&j.error==="session"&&S.token)logout(ERR.session)},function(){})}
 ["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.token&&Date.now()-lastAct>IDLE_MIN*60000)){lastAct=Date.now();touchSrv()}},{passive:true,capture:true})});
-document.addEventListener("visibilitychange",function(){if(!document.hidden)idleCheck()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){idleCheck();refresh()}});
+setInterval(function(){if(Date.now()-lastAct<180000)refresh()},180000);
 setInterval(idleCheck,30000);
 
 /* ---------- events ---------- */

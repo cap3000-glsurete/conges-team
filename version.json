@@ -1,7 +1,8 @@
 {
-  "version": "2.4.27",
+  "version": "2.4.28",
   "date": "2026-12-29",
   "nouveautes": [
-    "Planning : « Remplacer » cherche aussi des solutions avec des échanges entre agents"
+    "Planning : deux responsables en même temps ne peuvent plus effacer le travail l'un de l'autre",
+    "Planning : « Remplacer » tient compte de tous les réglages de profil"
   ]
 }
