@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5.3">
+<meta name="app-version" content="2.5.4">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -28,6 +28,7 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 button,input,select,textarea{font:inherit;color:inherit}
+button,a,label,summary,select{touch-action:manipulation}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:680px;margin:0 auto;padding:14px 16px 90px;display:flex;flex-direction:column;gap:14px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -112,7 +113,7 @@ textarea{min-height:64px;resize:vertical}
 .lock h2{font-size:27px;line-height:1.15}.lock .btn{width:100%;max-width:420px;background:#fff;color:var(--accent);border:0;font-weight:700;font-size:17px;padding:15px}
 .ghost{filter:blur(6px);opacity:.5;pointer-events:none;user-select:none}
 .pnext{background:var(--accent);color:#fff;border-radius:12px;padding:12px 16px}.pnext b{font-family:var(--display);font-size:24px;line-height:1.2;display:block}
-.pthen{border-top:1px solid #ffffff55;margin-top:8px;padding-top:7px}.pwk{display:flex;justify-content:space-between;font-family:var(--display);font-weight:700;font-size:17px;margin:4px 2px 0}
+.pwk{display:flex;justify-content:space-between;font-family:var(--display);font-weight:700;font-size:17px;margin:4px 2px 0}
 .pd{display:grid;grid-template-columns:78px 1fr auto;align-items:center;border-radius:8px;overflow:hidden;background:#eef2f3;min-height:44px;margin-top:4px}
 .pd>i{font-style:normal;font-weight:600;padding-left:10px;white-space:nowrap}.pd>span{align-self:stretch;display:flex;align-items:center;gap:2px 8px;padding:5px 10px;font-weight:600;flex-wrap:wrap}.pd>span em{font-style:normal;font-weight:500;font-size:13px}
 .pd>u{text-decoration:none;align-self:stretch;display:flex;align-items:center;padding-right:10px;font-size:14px;font-variant-numeric:tabular-nums}
@@ -133,10 +134,10 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.5.3"></script>
+<script src="version.js?v=2.5.4"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
-<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.umd.min.js" defer></script>
 <script>
 "use strict";
 /* Public project address and publishable key: safe to ship, every call is checked by the database. */
@@ -240,6 +241,9 @@ function load(){
   if(!S.token)return Promise.resolve();
   return rpc("ct_state",{p_token:S.token}).then(function(j){
     if(!j||j.error){doLogout(true);return}
+    /* rien de nouveau : on ne redessine pas (un appui en cours ne se perd pas, l'écran ne saute pas) */
+    var raw=JSON.stringify(j),same=S.ready&&!S.neterr&&raw===S.raw;S.raw=raw;
+    if(same){loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.owner=!!j.me.owner;S.today=j.today;S.config=j.config;
     S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
     S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
@@ -250,7 +254,7 @@ function load(){
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
-  setToken(null);S.ready=false;S.sheet=null;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
+  setToken(null);S.ready=false;S.sheet=null;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;S.raw=null;S.monRaw=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};
   startLogin();
 }
@@ -278,7 +282,7 @@ function startLogin(){
 var monAt=0,PPOST={CDP:["Chef de poste","#FFC000"],SSIAP:["SSIAP","#0070C0","#fff"],PTX:["Pointeau","#FFFF00"],ADS:["ADS","#D3E4F7"],CAM:["Caméra","#D3E4F7"],PREVOL:["Prévol","#D3E4F7"]};
 function loadMon(force){
   if(!S.token||(!force&&Date.now()-monAt<240000))return;monAt=Date.now();var tk=S.token;
-  rpc("ct_mon_planning",{p_token:tk}).then(function(j){if(!j||j.error||tk!==S.token)return;setMon(j);render()},function(){monAt=0})}
+  rpc("ct_mon_planning",{p_token:tk}).then(function(j){if(!j||j.error||tk!==S.token)return;var k=JSON.stringify(j);if(k===S.monRaw)return;S.monRaw=k;setMon(j);render()},function(){monAt=0})}
 function setMon(j){S.mp=j.on?j.months||[]:null;
   if(!S.mp){if(S.tab==="plan")S.tab="cal";return}
   if(!S.mpGo){S.mpGo=true;if(monTodo()&&S.tab==="cal"&&!S.sheet)S.tab="plan"}}
@@ -302,17 +306,12 @@ function pRow(d,c,ch){
     if(+c.h)h=hTxt(c.h)}
   var st=bg?' style="background:'+bg+(ink?";color:"+ink:"")+'"':"";
   return'<div class="pd'+(c?"":" r")+(ch!==undefined?" m":"")+(d===today()?" now":"")+'"><i>'+dayTxt(d)+"</i><span"+st+">"+t+(e.length?" <em>"+e.join(", ")+"</em>":"")+"</span><u"+st+">"+h+"</u>"+(ch!==undefined?"<small>Avant : "+esc(cellTxt(ch))+"</small>":"")+"</div>"}
-/* la vacation du jour (tant qu'elle n'est pas finie) et la suivante, deux choses différentes */
-function nextVac(){var T=today(),n=new Date(),now=pad(n.getHours())+":"+pad(n.getMinutes()),o={day:null,next:null};
-  (S.mp||[]).forEach(function(m){if(!m.data)return;Object.keys(m.data.cells).sort().forEach(function(d){var c=m.data.cells[d];if(d<T||(c.k!=="VAC"&&c.k!=="FOR"))return;
-    if(d===T){if(!(c.e&&c.e>c.s&&c.e<=now))o.day={d:d,c:c}}else if(!o.next)o.next={d:d,c:c}})});return o}
-function vacWhat(c){return c.k==="FOR"?"Formation":(PPOST[c.p]||["Vacation"])[0]+(c.pm?", pause "+pmTxt(c.pm):"")}
-function vacWhen(d){return(d===addDays(today(),1)?"Demain, "+dayTxt(d,true).toLowerCase():dayTxt(d,true))+" "+MOIS[+d.slice(5,7)-1]}
-function vNext(){var x=nextVac(),D=x.day,N=x.next,h="";if(!D&&!N)return"";
-  if(D)h+='<span class="small">Aujourd\'hui</span><b>'+(D.c.s?esc(D.c.s)+"–"+esc(D.c.e):"Formation")+"</b>"+(D.c.s?vacWhat(D.c):"");
-  if(N)h+=D?'<div class="pthen"><span class="small">Prochaine vacation</span><br><strong>'+vacWhen(N.d)+(N.c.s?", "+esc(N.c.s)+"–"+esc(N.c.e):"")+"</strong><br>"+vacWhat(N.c)+"</div>"
-    :'<span class="small">Prochaine vacation</span><b>'+vacWhen(N.d)+(N.c.s?", "+esc(N.c.s)+"–"+esc(N.c.e):"")+"</b>"+vacWhat(N.c);
-  return'<div class="pnext">'+h+"</div>"}
+/* la vacation du jour, tant qu'elle n'est pas finie. Rien les jours de repos : la suite se lit dans la liste */
+function vacWhat(c){return(PPOST[c.p]||["Vacation"])[0]+(c.pm?", pause "+pmTxt(c.pm):"")}
+function vToday(){var T=today(),n=new Date(),now=pad(n.getHours())+":"+pad(n.getMinutes()),c=null;
+  (S.mp||[]).forEach(function(m){if(m.data&&m.data.cells[T])c=m.data.cells[T]});
+  if(!c||(c.k!=="VAC"&&c.k!=="FOR")||(c.e&&c.e>c.s&&c.e<=now))return"";
+  return'<div class="pnext"><span class="small">Aujourd\'hui</span><b>'+(c.s?esc(c.s)+"–"+esc(c.e):"Formation")+"</b>"+(c.k==="VAC"?vacWhat(c):"")+"</div>"}
 function vPlan(){
   var L=S.mp||[];if(!L.length)return'<section class="card"><h2>Mon planning</h2><p class="muted">Rien n\'est encore publié. Tu recevras une notification quand ton planning sera prêt.</p></section>';
   var T=today().slice(0,7),has=function(f){return L.filter(f)[0]},m=has(function(x){return x.month===S.mpM})||has(function(x){return!x.ack})||has(function(x){return x.month===T})||L[L.length-1];
@@ -324,7 +323,7 @@ function vPlan(){
   var D=m.data,ch=m.prev||{},nc=Object.keys(ch).length,t=fmtDT(m.ack).split(" ");
   if(nc)h+='<p class="note"><strong>'+nc+" jour"+(nc>1?"s ont":" a")+" changé.</strong> "+(nc>1?"Ils sont entourés":"Il est entouré")+" en orange.</p>";
   h+='<div class="v ok"><strong>'+(m.upd?"Mise à jour confirmée":"Confirmé")+" le "+t[0]+" à "+t[1]+'</strong></div><div class="row between"><h2>'+ymTxt(m.month).replace(/^./,function(x){return x.toUpperCase()})+'</h2><span class="muted">Total : <strong style="color:var(--ink)">'+hTxt(D.total)+"</strong></span></div>";
-  h+=vNext();
+  if(m.month===today().slice(0,7))h+=vToday();
   var d=m.month+"-01",w=null;
   while(d.slice(0,7)===m.month){var mo=addDays(d,-((pd(d).getDay()+6)%7));
     if(mo!==w){if(w)h+="</div>";w=mo;var su=addDays(mo,6),x=su.slice(0,7)!==mo.slice(0,7);
@@ -334,7 +333,7 @@ function vPlan(){
 
 /* ---------- Publication des plannings, côté responsable ---------- */
 function pubM(){if(!S.pbM){var t=today();S.pbM=+t.slice(8)>=20?addDays(t.slice(0,7)+"-28",7).slice(0,7):t.slice(0,7)}return S.pbM}
-function loadPub(){var m=pubM(),tk=S.token;if(!tk)return;rpc("ct_pub_state",{p_token:tk,p_month:m}).then(function(j){if(!j||j.error||tk!==S.token||m!==S.pbM)return;S.pb=j;render()},function(){})}
+function loadPub(){var m=pubM(),tk=S.token;if(!tk)return;rpc("ct_pub_state",{p_token:tk,p_month:m}).then(function(j){if(!j||j.error||tk!==S.token||m!==S.pbM)return;if(S.pb&&JSON.stringify(j)===JSON.stringify(S.pb))return;S.pb=j;render()},function(){})}
 function vPub(){
   var m=pubM(),B=S.pb&&S.pb.month===m?S.pb:null,nm=ymTxt(m);
   var h='<section class="card"><div class="row between"><button class="btn sm" data-act="pbm" data-d="-1" aria-label="Mois précédent">‹</button><h2>Planning '+esc(de(m)+" "+m.slice(0,4))+'</h2><button class="btn sm" data-act="pbm" data-d="1" aria-label="Mois suivant">›</button></div>';
@@ -720,7 +719,7 @@ var A={
   mpm:function(d){S.mpM=d.m;render(true)},
   mpack:function(d,el){el.disabled=true;var tk=S.token;rpc("ct_mon_ack",{p_token:tk,p_month:d.m,p_ver:+d.v}).then(function(j){if(tk!==S.token)return;
     if(!j||j.error){if(j&&j.error==="session"){doLogout(true);return}el.disabled=false;toast(j&&ERR[j.error]||"Action refusée.");loadMon(true);return}
-    S.mpM=d.m;setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
+    S.mpM=d.m;S.monRaw=JSON.stringify(j);setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
   pbm:function(d){var x=pubM(),y=+x.slice(0,4),m=+x.slice(5)+(+d.d);if(m<1){m=12;y--}if(m>12){m=1;y++}S.pbM=y+"-"+pad(m);render(true);loadPub()},
   pbsend:function(d,el){var B=S.pb;if(!B)return;var t=B.agents.filter(function(a){return a.voit&&(a.ver?a.chg>0:a.jours>0)});
     if(!confirm("Publier le planning "+de(B.month)+" à "+t.map(function(a){return a.n}).join(", ")+" ?\nIls reçoivent une notification et doivent confirmer."))return;

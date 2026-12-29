@@ -1,7 +1,8 @@
 {
-  "version": "2.5.3",
+  "version": "2.5.4",
   "date": "2026-12-29",
   "nouveautes": [
-    "Mon planning : la vacation du jour et la prochaine sont affichées séparément"
+    "Appli plus réactive : l'écran ne se redessine que si quelque chose a changé",
+    "Mon planning : en haut, seulement la vacation du jour"
   ]
 }

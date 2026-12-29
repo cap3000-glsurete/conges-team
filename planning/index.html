@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5.3">
+<meta name="app-version" content="2.5.4">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -201,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.5.3"></script>
+<script src="../version.js?v=2.5.4"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -1868,12 +1868,12 @@ function rpAct(a,el){var R=S.rp;
 }
 
 /* recharge le mois sans gêner : au retour sur la page et toutes les 3 min si on travaille dessus */
-var lastLoad=0;
+var lastLoad=0,lastRaw="";
 function refresh(){
   if(DEMO||!S.token||S.loading||MOVING||DRAG||document.hidden||document.getElementById("layer").innerHTML||Date.now()-lastLoad<60000)return;
   var m=S.month,n=EDITS;lastLoad=Date.now();
   rpc("ct_plan_get",{p_token:S.token,p_month:m}).then(function(j){
-    if(!j||j.error||m!==S.month||n!==EDITS||MOVING||DRAG||S.loading||!S.token||document.getElementById("layer").innerHTML)return;apply(j);
+    if(!j||j.error||m!==S.month||n!==EDITS||MOVING||DRAG||S.loading||!S.token||document.getElementById("layer").innerHTML)return;var k=JSON.stringify(j);if(k===lastRaw)return;lastRaw=k;apply(j);
     var f=document.activeElement;if(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName))return;render()}).catch(function(){})}
 
 /* ---------- glisser-déposer : donner une vacation à un autre agent, le même jour ---------- */
