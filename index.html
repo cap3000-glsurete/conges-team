@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.5.5">
+<meta name="app-version" content="2.6">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* Layout: one column, phone first. Calendar on top, detail of the tapped day right under it. White background by choice. */
 :root{
@@ -134,7 +134,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.5.5"></script>
+<script src="version.js?v=2.6"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -239,8 +239,9 @@ function call(fn,args){args=args||{};args.p_token=S.token;
 function act(fn,args,okMsg){return call(fn,args).then(function(j){if(!j)return false;if(okMsg)toast(okMsg);return load().then(function(){return true})})}
 function load(){
   if(!S.token)return Promise.resolve();
+  if(!S.ready)offSoon(function(){return S.token&&!S.ready});
   return rpc("ct_state",{p_token:S.token}).then(function(j){
-    if(!j||j.error){doLogout(true);return}
+    offCancel();if(S.offl){S.offl.back=true;render();return}if(!j||j.error){doLogout(true);return}
     /* rien de nouveau : on ne redessine pas (un appui en cours ne se perd pas, l'écran ne saute pas) */
     var raw=JSON.stringify(j),same=S.ready&&!S.neterr&&raw===S.raw;S.raw=raw;
     if(same){loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();return}
@@ -249,7 +250,7 @@ function load(){
     S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();
-  },function(){S.neterr=true;render()});
+  },function(){S.neterr=true;if(!S.ready&&!S.offl&&offShow())return;render()});
 }
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
@@ -263,7 +264,7 @@ var IDLE_MIN=15,lastAct=Date.now();
 /* 15 min sans rien faire = déconnexion, pour tout le monde et sur tout appareil. Le serveur applique la même règle ;
    tant que la personne utilise l'appli, un petit signal toutes les 4 min garde la connexion ouverte. */
 var lastTouch=0;
-function idleCheck(){if(S.ready&&S.token&&Date.now()-lastAct>IDLE_MIN*60000){S.idleOut=true;doLogout();S.idleOut=false}}
+function idleCheck(){if(S.offl&&S.offl.step==="view"&&Date.now()-lastAct>IDLE_MIN*60000){offLeave();if(!offShow("Fermé après "+IDLE_MIN+" min d'inactivité."))startLogin();return}if(S.ready&&S.token&&Date.now()-lastAct>IDLE_MIN*60000){S.idleOut=true;doLogout();S.idleOut=false}}
 function touchSrv(){if(!S.token||Date.now()-lastTouch<240000)return;lastTouch=Date.now();rpc("ct_touch",{p_token:S.token}).then(function(j){if(j&&j.error==="session"&&S.token)doLogout(true)},function(){})}
 ["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.ready&&S.token&&Date.now()-lastAct>IDLE_MIN*60000)){lastAct=Date.now();touchSrv()}},{passive:true,capture:true})});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)idleCheck()});
@@ -271,10 +272,12 @@ setInterval(idleCheck,30000);
 function startLogin(){
   render(true);
   if(!S.team)return;
+  offSoon(function(){return!S.token&&S.login.step==="team"});
   rpc("ct_team",{p_team:S.team}).then(function(j){
+    offCancel();if(S.offl)S.offl.back=true;var ox=offRec();if(j&&j.agents&&ox&&!j.agents.some(function(x){return x.id===ox.id}))offWipe();
     if(j&&j.agents){S.login.agents=j.agents;S.login.step="names";var me=store("ct_me"),ma=me&&j.agents.filter(function(x){return x.id===me})[0];if(ma){S.login.pick=ma;S.login.step="pin"}}else{S.team=null;store("ct_team",null)}
     render(true);
-  },function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)});
+  },function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";if(!S.offl&&offShow())return;render(true)});
 }
 
 /* ---------- Mon planning : ce que le responsable a publié, confirmé par l'agent ----------
@@ -282,8 +285,8 @@ function startLogin(){
 var monAt=0,PPOST={CDP:["Chef de poste","#FFC000"],SSIAP:["SSIAP","#0070C0","#fff"],PTX:["Pointeau","#FFFF00"],ADS:["ADS","#D3E4F7"],CAM:["Caméra","#D3E4F7"],PREVOL:["Prévol","#D3E4F7"]};
 function loadMon(force){
   if(!S.token||(!force&&Date.now()-monAt<240000))return;monAt=Date.now();var tk=S.token;
-  rpc("ct_mon_planning",{p_token:tk}).then(function(j){if(!j||j.error||tk!==S.token)return;var k=JSON.stringify(j);if(k===S.monRaw)return;S.monRaw=k;setMon(j);render()},function(){monAt=0})}
-function setMon(j){S.mp=j.on?j.months||[]:null;
+  rpc("ct_mon_planning",{p_token:tk}).then(function(j){if(!j||j.error||tk!==S.token)return;offSave(j);var k=JSON.stringify(j);if(k===S.monRaw)return;S.monRaw=k;setMon(j);render()},function(){monAt=0})}
+function setMon(j){S.mpOff=!!j.off;S.mp=j.on?j.months||[]:null;
   if(!S.mp){if(S.tab==="plan")S.tab="cal";return}
   if(!S.mpGo){S.mpGo=true;if(monTodo()&&S.tab==="cal"&&!S.sheet)S.tab="plan"}}
 function monTodo(){return(S.mp||[]).filter(function(m){return!m.ack}).length}
@@ -314,9 +317,10 @@ function vToday(){var T=today(),n=new Date(),now=pad(n.getHours())+":"+pad(n.get
   return'<div class="pnext"><span class="small">Aujourd\'hui</span><b>'+(c.s?esc(c.s)+"–"+esc(c.e):"Formation")+"</b>"+(c.k==="VAC"?vacWhat(c):"")+"</div>"}
 function vPlan(){
   var L=S.mp||[];if(!L.length)return'<section class="card"><h2>Mon planning</h2><p class="muted">Rien n\'est encore publié. Tu recevras une notification quand ton planning sera prêt.</p></section>';
-  var T=today().slice(0,7),has=function(f){return L.filter(f)[0]},m=has(function(x){return x.month===S.mpM})||has(function(x){return!x.ack})||has(function(x){return x.month===T})||L[L.length-1];
+  var T=today().slice(0,7),has=function(f){return L.filter(f)[0]},m=has(function(x){return x.month===S.mpM})||(!S.offl&&has(function(x){return!x.ack}))||has(function(x){return x.month===T})||L[L.length-1];
   var h=L.length>1?'<div class="seg" role="group" aria-label="Mois">'+L.map(function(x){return'<button data-act="mpm" data-m="'+x.month+'" aria-selected="'+(x===m)+'">'+ymTxt(x.month).replace(/ \d+$/,"")+(x.ack?"":'<span class="badge">1</span>')+"</button>"}).join("")+"</div>":"";
   if(!m.ack){
+    if(S.offl)return h+'<section class="card"><h2>Planning '+esc(de(m.month))+'</h2><p>Une version t\'attend, mais il faut internet pour la confirmer et l\'afficher.</p></section>';
     /* dessin flou sans aucune donnée : le vrai contenu n'est pas encore arrivé sur l'appareil */
     var g="";for(var i=0;i<6;i++)g+='<div class="pd"><i>——</i><span'+(i%3?' style="background:#D3E4F7"':"")+">————————</span><u></u></div>";
     return h+'<div class="lock"><h2>'+(m.upd?"Ton planning "+de(m.month)+" a changé":m.ver>1?"Ton planning "+de(m.month)+" a été mis à jour":"Ton planning "+de(m.month)+" est arrivé")+'</h2><p>Confirme que tu l\'as reçu pour l\'afficher.</p><button class="btn" data-act="mpack" data-m="'+m.month+'" data-v="'+m.ver+'">J\'ai pris connaissance</button><p class="small">La date et l\'heure sont envoyées à ton responsable.</p></div><div class="ghost" aria-hidden="true">'+g+"</div>"}
@@ -329,7 +333,77 @@ function vPlan(){
     if(mo!==w){if(w)h+="</div>";w=mo;var su=addDays(mo,6),x=su.slice(0,7)!==mo.slice(0,7);
       h+='<div><div class="pwk"><span>Semaine du '+(x?mo.slice(8)+"/"+mo.slice(5,7):+mo.slice(8)===1?"1er":+mo.slice(8))+" au "+(x?su.slice(8)+"/"+su.slice(5,7):+su.slice(8))+"</span><span>"+hTxt(D.weeks[mo]||0)+"</span></div>"}
     h+=pRow(d,D.cells[d],d in ch?ch[d]:undefined);d=addDays(d,1)}
-  return h+'</div><p class="small muted">Une erreur, une question ? Vois avec ton responsable. Il est prévenu que tu as reçu cette version.</p>'}
+  return h+'</div><p class="small muted">Une erreur, une question ? Vois avec ton responsable. Il est prévenu que tu as reçu cette version.</p>'+offLine()}
+
+/* ---------- Mon planning sans internet ----------
+   Une copie des mois confirmés reste sur l'appareil, chiffrée : elle ne s'ouvre qu'avec le code de la personne.
+   Clé = code étiré (PBKDF2) + clé propre à l'appareil, non copiable. La partie publique permet de mettre la copie à jour
+   sans redemander le code. Seulement si « Retenir mon nom » est coché ; pour un responsable, code de 6 chiffres minimum. */
+var OFF={q:Promise.resolve()};
+function offRec(){try{var x=JSON.parse(store("ct_off")||"null");return x&&x.v===1?x:null}catch(e){return null}}
+function offPut(x){store("ct_off",JSON.stringify(x))}
+function offWipe(){store("ct_off",null)}
+function offReady(){var x=offRec();if(!x||!x.box)return null;if(x.last<iso(new Date()).slice(0,7)){offWipe();return null}return x}
+function ab2b(b){var a=new Uint8Array(b),t="";for(var i=0;i<a.length;i++)t+=String.fromCharCode(a[i]);return btoa(t)}
+function b2ab(t){var b=atob(t),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+function offRnd(n){return crypto.getRandomValues(new Uint8Array(n))}
+function offDev(make){return new Promise(function(ok,ko){
+  var q=indexedDB.open("ct_off",1);q.onupgradeneeded=function(){q.result.createObjectStore("k")};q.onerror=function(){ko(q.error)};
+  q.onsuccess=function(){var db=q.result,g=db.transaction("k").objectStore("k").get("d");g.onerror=function(){ko(g.error)};
+    g.onsuccess=function(){if(g.result){db.close();return ok(g.result)}if(!make){db.close();return ko(new Error("dev"))}
+      crypto.subtle.generateKey({name:"HMAC",hash:"SHA-256"},false,["sign"]).then(function(k){var t=db.transaction("k","readwrite");t.objectStore("k").put(k,"d");
+        t.oncomplete=function(){db.close();ok(k)};t.onerror=function(){ko(t.error)}},ko)}}})}
+async function offKek(pin,salt,make){var d=await offDev(make),C=crypto.subtle,k=await C.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  var b=await C.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:salt,iterations:600000},k,256);
+  return C.importKey("raw",await C.sign("HMAC",d,b),"AES-GCM",false,["encrypt","decrypt"])}
+async function offEnc(k,o){var iv=offRnd(12);return{iv:ab2b(iv),ct:ab2b(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(o))))}}
+async function offDec(k,x){return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b2ab(x.iv)},k,b2ab(x.ct))))}
+async function offShared(priv,pub){return crypto.subtle.importKey("raw",await crypto.subtle.deriveBits({name:"ECDH",public:pub},priv,256),"AES-GCM",false,["encrypt","decrypt"])}
+var EC={name:"ECDH",namedCurve:"P-256"};
+/* à la connexion (seul moment où le code est connu) : garde la clé si le code n'a pas changé, sinon en crée une neuve */
+function offSetup(id,name,pin){OFF.q=OFF.q.then(async function(){
+  store("ct_offs",null);var x=offRec();
+  if(x&&x.id===id){try{await offDec(await offKek(pin,b2ab(x.salt)),x.priv);x.f=0;x.until=0;x.name=name;offPut(x);return}catch(e){}}
+  offWipe();var salt=offRnd(16),kek=await offKek(pin,salt,true),p=await crypto.subtle.generateKey(EC,true,["deriveBits"]);
+  offPut({v:1,id:id,name:name,salt:ab2b(salt),l6:pin.length>=6,pub:await crypto.subtle.exportKey("jwk",p.publicKey),priv:await offEnc(kek,await crypto.subtle.exportKey("jwk",p.privateKey))});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+}).catch(function(){offWipe()})}
+/* à chaque lecture du planning en ligne : la copie suit (ou disparaît si l'accès est fermé) */
+function offSave(j){var me=S.me,mgr=S.mgr,tk=S.token;OFF.q=OFF.q.then(async function(){
+  var x=offRec();if(!x||tk!==S.token)return;
+  if(x.id!==me||!j.on||!j.off){offWipe();return}
+  if(mgr&&!x.l6){offWipe();store("ct_offs","short");return}
+  var T=today().slice(0,7),L=(j.months||[]).filter(function(m){return m.month>=T});
+  if(!L.length){delete x.box;delete x.last;offPut(x);return}
+  var e=await crypto.subtle.generateKey(EC,true,["deriveBits"]),pub=await crypto.subtle.importKey("jwk",x.pub,EC,false,[]);
+  var box=await offEnc(await offShared(e.privateKey,pub),{at:new Date().toISOString(),months:L});box.epk=await crypto.subtle.exportKey("jwk",e.publicKey);
+  x.box=box;x.last=L[L.length-1].month;offPut(x);
+}).catch(function(){}).then(function(){if(S.tab==="plan"&&S.offSt!==offState())render()})}
+function offState(){var x=offRec();return x&&x.box&&x.id===S.me?"ok":store("ct_offs")==="short"&&S.mgr?"short":"no"}
+function offLine(){if(S.offl||!S.mpOff)return"";S.offSt=offState();
+  return'<p class="small muted">'+(S.offSt==="ok"?"Tu peux aussi le voir sans internet sur cet appareil, avec ton code.":S.offSt==="short"?"Pour le voir aussi sans internet, un responsable doit avoir un code d'au moins 6 chiffres : change ton code dans ton compte.":"Pour le voir aussi sans internet, reconnecte-toi avec la case « Retenir mon nom sur cet appareil » cochée.")+"</p>"}
+async function offOpen(pin){var x=offReady();if(!x)return null;
+  if(x.until>Date.now())return{err:"Trop d'erreurs : réessaie à "+fmtDT(x.until).split(" ")[1]+", ou dès que tu as internet."};
+  var pr;try{pr=await offDec(await offKek(pin,b2ab(x.salt)),x.priv)}catch(e){
+    x.f=(x.f||0)+1;if(x.f>=5){x.f=0;x.until=Date.now()+900000}offPut(x);
+    return{err:x.until>Date.now()?"Trop d'erreurs : attends 15 minutes, ou reconnecte-toi avec internet.":"Code incorrect. Encore "+(5-x.f)+" essai"+(5-x.f>1?"s":"")+"."}}
+  try{var k=await offShared(await crypto.subtle.importKey("jwk",pr,EC,false,["deriveBits"]),await crypto.subtle.importKey("jwk",x.box.epk,EC,false,[]));
+    var d=await offDec(k,x.box);x.f=0;x.until=0;offPut(x);return d}catch(e){return{err:"La copie est illisible. Reconnecte-toi avec internet."}}}
+function offShow(msg){var x=offReady();if(!x)return false;S.offl={step:"pin",name:x.name,msg:msg||""};render(true);return true}
+function offLeave(){S.offl=null;S.mp=null;S.mpM=null;S.monRaw=null;S.mpGo=false;monAt=0}
+/* le réseau répond enfin alors que rien n'a été tapé : on revient à l'écran normal */
+function offCancel(){var i=$("#o-pin");if(S.offl&&S.offl.step==="pin"&&!(i&&i.value))S.offl=null}
+/* réseau absent ou trop lent au démarrage : on propose la copie */
+function offSoon(wait){clearTimeout(OFF.t);if(!offReady())return;OFF.t=setTimeout(function(){if(wait()&&!S.offl)offShow()},navigator.onLine===false?0:6000)}
+async function offTry(pin){lastAct=Date.now();var d=await offOpen(pin);if(!d){S.offl=null;startLogin();return}
+  if(d.err){offShow(d.err);return}
+  var T=iso(new Date()).slice(0,7);S.today="";S.mpM=null;S.mp=d.months.filter(function(m){return m.month>=T});S.offl={step:"view",name:(offRec()||{}).name,at:d.at};render(true);window.scrollTo(0,0)}
+function vOff(){var o=S.offl,net=navigator.onLine!==false&&o.back;
+  if(o.step==="pin")return'<section class="card"><h2>'+esc(o.name)+'</h2><p>Pas de connexion internet. Tu peux quand même voir ton planning.</p><label class="f">Ton code personnel<input type="password" inputmode="numeric" id="o-pin" autocomplete="off" data-enter="offgo"></label>'+(o.msg?'<p class="v bad">'+esc(o.msg)+"</p>":"")+'<div class="row"><button class="btn pri" data-act="offgo">Voir mon planning</button><button class="btn" data-act="offnet">Réessayer internet</button></div></section>';
+  var t=fmtDT(o.at).split(" ");
+  return'<div class="note" style="display:grid;gap:8px"><div><strong>'+(net?"Internet est revenu.":"Hors ligne.")+"</strong> Planning vu le "+t[0]+" à "+t[1]+". Il a pu changer depuis.</div>"+'<button class="btn" data-act="offnet" style="justify-self:start">'+(net?"Voir la dernière version":"Réessayer internet")+"</button></div>"+vPlan()}
+window.addEventListener("online",function(){if(!S.offl)return;if(S.offl.step==="view"){S.offl.back=true;render(true)}else{var i=$("#o-pin");if(!(i&&i.value))A.offnet()}});
+window.addEventListener("offline",function(){if(S.offl&&S.offl.back){S.offl.back=false;render(true)}});
 
 /* ---------- Publication des plannings, côté responsable ---------- */
 function pubM(){if(!S.pbM){var t=today();S.pbM=+t.slice(8)>=20?addDays(t.slice(0,7)+"-28",7).slice(0,7):t.slice(0,7)}return S.pbM}
@@ -350,9 +424,9 @@ function vPub(){
     (off?'<p class="small muted">'+off+" personne"+(off>1?"s n'ont":" n'a")+" pas l'accès : continue avec le PDF.</p>":"")+"</section>";
   return h}
 function vAccess(){
-  var B=S.ac;if(!B){if(!S.acL){S.acL=true;var tk=S.token;rpc("ct_pub_state",{p_token:tk,p_month:pubM()}).then(function(j){S.acL=false;if(!j||j.error||tk!==S.token)return;S.ac=j.agents;render(true)},function(){S.acL=false})}}
+  var B=S.ac;if(!B){if(!S.acL){S.acL=true;var tk=S.token;rpc("ct_pub_state",{p_token:tk,p_month:pubM()}).then(function(j){S.acL=false;if(!j||j.error||tk!==S.token)return;S.ac=j.agents;S.acOff=j.off;render(true)},function(){S.acL=false})}}
   return'<section class="card"><h3>Qui voit son planning</h3><p class="small muted">Allumé : la personne a l\'onglet « Mon planning » dans CongésTeam et doit confirmer chaque version que tu publies. Elle reçoit aussi un rappel la veille à 20 h quand elle travaille le lendemain. Éteint : l\'onglet disparaît, rien n\'est effacé. Commence par une ou deux personnes de confiance.</p>'+
-    (B?'<div class="list">'+B.map(function(a){return'<div class="item" style="align-items:center;flex-wrap:nowrap"><span class="t">'+esc(a.n)+'</span><button class="tog" role="switch" aria-checked="'+!!a.voit+'" aria-label="Mon planning pour '+esc(a.n)+'" data-act="pbacc" data-id="'+esc(a.id)+'"></button></div>'}).join("")+"</div>":'<p class="muted">Chargement…</p>')+"</section>"}
+    (B?'<div class="list">'+B.map(function(a){return'<div class="item" style="align-items:center;flex-wrap:nowrap"><span class="t">'+esc(a.n)+'</span><button class="tog" role="switch" aria-checked="'+!!a.voit+'" aria-label="Mon planning pour '+esc(a.n)+'" data-act="pbacc" data-id="'+esc(a.id)+'"></button></div>'}).join("")+"</div>"+'<h3>Planning sans internet</h3><div class="item" style="align-items:center;flex-wrap:nowrap"><span class="small">Chacun garde une copie de ses mois confirmés sur son téléphone, protégée par son code. Si tu coupes, la copie s\'efface quand la personne se reconnecte.</span><button class="tog" role="switch" aria-checked="'+!!S.acOff+'" aria-label="Planning sans internet" data-act="pboff"></button></div>':'<p class="muted">Chargement…</p>')+"</section>"}
 
 /* ---------- Rappels de la date limite ---------- */
 function vDeadline(){
@@ -397,6 +471,7 @@ ERR.sub="Activation des rappels impossible sur cet appareil.";
 function render(force){
   var ae=document.activeElement,m=$("#main");
   if(!force&&ae&&m.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&ae.type!=="checkbox"){S.dirty=true;return}
+  if(S.offl){$("#who").innerHTML=S.offl.step==="view"?'<span class="who">'+esc(S.offl.name||"")+"</span>":"";$("#notes").innerHTML="";$("#tabs").style.display="none";m.innerHTML=vOff();return}
   if(!S.token){$("#who").innerHTML="";$("#notes").innerHTML="";$("#tabs").style.display="none";m.innerHTML=vLogin();return}
   if(!S.ready){$("#who").innerHTML="";$("#tabs").style.display="none";$("#notes").innerHTML="";
     m.innerHTML='<section class="card"><p class="muted">'+(S.neterr?"Connexion impossible pour le moment.":"Chargement des congés…")+"</p>"+(S.neterr?'<button class="btn" data-act="retry">Réessayer</button>':"")+"</section>";return}
@@ -719,7 +794,10 @@ var A={
   mpm:function(d){S.mpM=d.m;render(true)},
   mpack:function(d,el){el.disabled=true;var tk=S.token;rpc("ct_mon_ack",{p_token:tk,p_month:d.m,p_ver:+d.v}).then(function(j){if(tk!==S.token)return;
     if(!j||j.error){if(j&&j.error==="session"){doLogout(true);return}el.disabled=false;toast(j&&ERR[j.error]||"Action refusée.");loadMon(true);return}
-    S.mpM=d.m;S.monRaw=JSON.stringify(j);setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
+    S.mpM=d.m;S.monRaw=JSON.stringify(j);offSave(j);setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
+  offgo:function(){var i=$("#o-pin"),p=String(i&&i.value||"").trim(),b=$('[data-act="offgo"]');if(p.length<4){offShow("Le code doit faire au moins 4 chiffres.");return}if(b)b.disabled=true;offTry(p)},
+  offnet:function(){offLeave();if(S.token){S.neterr=false;render(true);load()}else startLogin()},
+  pboff:function(d,el){var on=el.getAttribute("aria-checked")!=="true";el.disabled=true;call("ct_pub_offline",{p_on:on}).then(function(j){el.disabled=false;if(!j)return;S.acOff=on;toast(on?"Hors ligne autorisé.":"Hors ligne coupé.");render(true);loadMon(true)})},
   pbm:function(d){var x=pubM(),y=+x.slice(0,4),m=+x.slice(5)+(+d.d);if(m<1){m=12;y--}if(m>12){m=1;y++}S.pbM=y+"-"+pad(m);render(true);loadPub()},
   pbsend:function(d,el){var B=S.pb;if(!B)return;var t=B.agents.filter(function(a){return a.voit&&(a.ver?a.chg>0:a.jours>0)});
     if(!confirm("Publier le planning "+de(B.month)+" à "+t.map(function(a){return a.n}).join(", ")+" ?\nIls reçoivent une notification et doivent confirmer."))return;
@@ -751,7 +829,7 @@ var A={
     if(n===o)return bad("Choisis un code différent de l'actuel.");
     b.disabled=true;
     rpc("ct_pin_change",{p_token:S.token,p_old:o,p_new:n}).then(function(j){
-      if(j&&j.ok){closeSheet();toast("Ton nouveau code est enregistré.");return}
+      if(j&&j.ok){if(store("ct_me")===S.me){offSetup(S.me,(agent(S.me)||{}).name,n);if(S.monRaw)offSave(JSON.parse(S.monRaw))}closeSheet();toast("Ton nouveau code est enregistré.");return}
       var e=j&&j.error;
       if(e==="session"){doLogout(true);toast("Reconnecte-toi. Après 5 codes faux, l'appareil est bloqué un moment.");return}
       bad(e==="oldpin"?"Code actuel incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.":e==="same"?"Choisis un code différent de l'actuel.":"Impossible d'enregistrer le code.")
@@ -784,13 +862,13 @@ var A={
       if(j&&j.agents){S.team=v;store("ct_team",v);S.login.agents=j.agents;S.login.step="names"}
       else S.login.msg=j&&j.error==="throttle"?"Trop de tentatives. Réessaie dans 10 minutes.":"Code d'équipe incorrect.";
       render(true)},function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
-  teamreset:function(){S.team=null;store("ct_team",null);store("ct_me",null);S.login={step:"team",agents:[],pick:null,msg:""};render(true)},
+  teamreset:function(){S.team=null;store("ct_team",null);store("ct_me",null);offWipe();S.login={step:"team",agents:[],pick:null,msg:""};render(true)},
   lpick:function(d){var a=S.login.agents.filter(function(x){return x.id===d.id})[0];if(!a)return;S.login.pick=a;S.login.step="pin";S.login.msg="";render(true)},
   lnew:function(){var L=S.login,a=L.pick,p1=String($("#l-pin").value||"").trim(),p2=String($("#l-pin2").value||"").trim();
     if(!/^[0-9]{4,}$/.test(p1)){L.msg="Le code doit faire au moins 4 chiffres.";render(true);return}
     if(p1!==p2){L.msg="Les deux codes ne sont pas identiques.";render(true);return}
     rpc("ct_pin_set",{p_token:S.tmpTok,p_new:p1}).then(function(j){
-      if(j&&j.ok){var keep=S.tmpKeep;setToken(S.tmpTok,keep);store("ct_me",keep?a.id:null);S.tmpTok=null;S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);toast("Ton code est enregistré.");load();return}
+      if(j&&j.ok){var keep=S.tmpKeep;setToken(S.tmpTok,keep);store("ct_me",keep?a.id:null);if(keep)offSetup(a.id,a.name,p1);else offWipe();S.tmpTok=null;S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);toast("Ton code est enregistré.");load();return}
       var e=j&&j.error;L.msg=e==="same"?"Choisis un code différent du code provisoire.":e==="short"?"Le code doit faire au moins 4 chiffres.":e==="expired"||e==="session"?"Le délai est dépassé : reconnecte-toi avec le code provisoire.":"Impossible d'enregistrer le code.";
       if(e==="expired"||e==="session"){S.tmpTok=null;L.step="pin"}render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
   lback:function(){S.login.step="names";S.login.msg="";render(true)},
@@ -799,7 +877,7 @@ var A={
     L.msg="";
     rpc("ct_login",{p_team:S.team,p_agent:a.id,p_pin:pin,p_keep:keep}).then(function(j){
       if(j&&j.token&&j.must_change){S.tmpTok=j.token;S.tmpKeep=keep;L.step="newpin";L.msg="";render(true);return}
-      if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
+      if(j&&j.token){setToken(j.token,keep);store("ct_me",keep?a.id:null);if(keep)offSetup(a.id,a.name,pin);else offWipe();S.login={step:"names",agents:L.agents,pick:null,msg:""};render(true);load();return}
       var e=j&&j.error;
       if(e==="pin")L.msg="Code incorrect. Encore "+j.left+" essai"+(j.left>1?"s":"")+" avant blocage.";
       else if(e==="locked")L.msg="Trop d'erreurs : connexion bloquée sur cet appareil"+(j.until?" jusqu'à "+new Date(j.until).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+". Ton responsable peut réinitialiser ton code.";
@@ -808,7 +886,7 @@ var A={
       else if(e==="expired")L.msg="Ce code provisoire a expiré (6 h). Demande-en un nouveau à ton responsable.";
       else if(e==="bad"){S.team=null;store("ct_team",null);L.step="team";L.msg="Le code d'équipe a changé. Demande le nouveau à ton responsable."}
       else L.msg="Connexion refusée.";
-      render(true)},function(){L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
+      render(true)},function(){var x=offReady();if(x&&x.id===a.id){offTry(pin);return}L.msg="Connexion impossible. Vérifie ton réseau.";render(true)})},
   /* requests */
   newreq:function(d){var any=!!d.any&&S.mgr;openSheet({kind:"req",any:any,agentId:any?"":S.me,from:d.from||"",to:d.from||"",type:"",note:"",half:""})},
   reqsend:function(){var f=S.sheet,st=reqState();if(!st.ok||S.busy)return;S.busy=true;$("#s-send").disabled=true;

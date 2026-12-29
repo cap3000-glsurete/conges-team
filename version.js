@@ -18,7 +18,7 @@
   function busy(){var l=document.getElementById("layer"),s=document.getElementById("sheet"),a=document.activeElement;
     return !!(dirty||(l&&l.firstChild)||(s&&s.classList.contains("open"))||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))}
   function once(k){try{if(sessionStorage.getItem("maj")===k)return false;sessionStorage.setItem("maj",k)}catch(e){return false}return true}
-  function check(auto){get().then(function(v){if(!v)return;
+  function check(auto){get().then(function(v){if(!v){if(mine&&!window.APP_VERSION)document.querySelectorAll("[data-version]").forEach(function(el){el.textContent="Version "+mine});return}
     if(!mine)mine=v.version;
     /* le numéro affiché est celui de la page en cours, pas celui du serveur */
     show(v.version===mine?v:{version:mine,date:v.date,nouveautes:[]});
