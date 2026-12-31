@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6">
+<meta name="app-version" content="2.6.1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -134,7 +134,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.6"></script>
+<script src="version.js?v=2.6.1"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -247,7 +247,7 @@ function load(){
     if(same){loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.owner=!!j.me.owner;S.today=j.today;S.config=j.config;
     S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
-    S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();
+    S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();setTimeout(pushAsk,900);
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();
   },function(){S.neterr=true;if(!S.ready&&!S.offl&&offShow())return;render()});
@@ -255,7 +255,7 @@ function load(){
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
-  setToken(null);S.ready=false;S.sheet=null;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;S.raw=null;S.monRaw=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
+  setToken(null);S.ready=false;S.sheet=null;S.pushSeen=false;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;S.raw=null;S.monRaw=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};
   startLogin();
 }
@@ -445,10 +445,27 @@ function vPushCard(){
 }
 function vPushAccount(){
   if(!P.mob||!P.sup)return"";
-  if(P.on)return'<p class="small">Notifications activées sur ce téléphone.</p><button class="btn sm" data-act="pushoff" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Désactiver les notifications</button>";
+  if(P.on)return'<p class="small">Notifications activées sur ce téléphone.</p>';
   if(P.perm==="denied")return'<p class="small muted">Notifications bloquées dans les réglages du téléphone.</p>';
   return'<p class="small">Notifications désactivées sur ce téléphone.</p><button class="btn sm" data-act="pushon" style="align-self:flex-start"'+(P.busy?" disabled":"")+">Activer les notifications</button>";
 }
+/* Fenêtre qui s'ouvre toute seule tant que les notifications ne sont pas activées : à chaque connexion, au retour dans l'appli
+   et après une confirmation. Le téléphone impose que la personne touche elle-même le bouton. */
+function pushAsk(){if(!P.known||!P.mob||P.on||P.busy||S.pushSeen||!S.token||!S.ready||S.sheet||S.offl)return;
+  if(!P.sup&&!(P.ios&&!P.app))return;
+  if(P.sup&&P.perm==="granted"&&!P.autoKo){pushAuto();return}
+  S.pushSeen=true;openSheet({kind:"notif"})}
+/* déjà autorisé mais l'abonnement a sauté : on le remet sans rien demander */
+function pushAuto(){P.busy=true;navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)})}).then(function(sub){P.sub=sub;P.on=true;P.synced=false;P.busy=false;pushSync();render()}).catch(function(){P.busy=false;P.autoKo=true;pushAsk()})}
+/* au retour des réglages du téléphone */
+function pushBack(){if(P.sup&&!P.on&&!P.busy){P.perm=Notification.permission;if(P.perm==="granted"){P.autoKo=false;if(S.sheet&&S.sheet.kind==="notif")closeSheet();S.pushSeen=false}}
+  if(Date.now()-(P.hid||Date.now())>60000)S.pushSeen=false;pushAsk()}
+function vPushAsk(){
+  var later='<button class="btn" data-act="close">Plus tard</button>',w=S.mp?"quand ton planning arrive, quand il change, et la veille à 20 h quand tu travailles":"pour tes demandes de congés et les dates à ne pas rater";
+  var h='<h2>Active les notifications</h2><p>Pour être prévenu '+w+".</p>";
+  if(P.ios&&!P.app)return h+'<p>Sur iPhone, il faut d\'abord l\'icône : dans Safari, touche Partager (derrière ••• sur les iPhone récents), puis « Sur l\'écran d\'accueil ». Ouvre ensuite CongésTeam avec cette icône.</p><div class="row">'+later+"</div>";
+  if(P.perm==="denied")return h+'<p class="v bad">Elles sont bloquées sur ce téléphone.</p><p>'+(P.ios?"Ouvre Réglages, puis Notifications, puis CongésTeam, et allume « Autoriser les notifications ».":P.app?"Reste appuyé sur l'icône CongésTeam, touche les infos de l'appli, puis Notifications, et autorise-les.":"Dans Chrome, touche l'icône à gauche de l'adresse, puis Autorisations, et autorise les notifications.")+' Reviens ensuite ici.</p><div class="row">'+later+"</div>";
+  return h+'<p class="small muted">Ton téléphone va te poser la question : réponds « Autoriser ».</p><div class="row"><button class="btn pri" data-act="pushon"'+(P.busy?" disabled":"")+">Activer</button>"+later+"</div>"}
 function b64u(s){var b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function pushInit(){
   var ua=navigator.userAgent||"";
@@ -458,13 +475,13 @@ function pushInit(){
   P.sup="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
   if(!("serviceWorker" in navigator))return;
   navigator.serviceWorker.register("sw.js").then(function(reg){
-    if(!P.sup)return;
+    if(!P.sup){P.known=true;pushAsk();return}
     P.perm=Notification.permission;
-    return reg.pushManager.getSubscription().then(function(sub){P.sub=sub;P.on=!!sub&&P.perm==="granted";pushSync();render();if(S.sheet)renderSheet()});
+    return reg.pushManager.getSubscription().then(function(sub){P.sub=sub;P.on=!!sub&&P.perm==="granted";P.known=true;pushSync();render();if(S.sheet)renderSheet();pushAsk()});
   }).catch(function(){});
 }
 function pushSync(){if(!P.on||!P.sub||P.synced||!S.token||!S.ready)return;P.synced=true;rpc("ct_push_subscribe",{p_token:S.token,p_sub:P.sub.toJSON()}).catch(function(){P.synced=false})}
-function pushDone(){P.busy=false;render(true);if(S.sheet)renderSheet()}
+function pushDone(){P.busy=false;if(P.on&&S.sheet&&S.sheet.kind==="notif")closeSheet();render(true);if(S.sheet)renderSheet()}
 ERR.sub="Activation des rappels impossible sur cet appareil.";
 
 /* ---------- Rendering ---------- */
@@ -689,7 +706,8 @@ function closeSheet(){S.sheet=null;$("#sheet").classList.remove("open")}
 function typeOpts(sel,empty){return(empty?'<option value="">Choisir le motif</option>':"")+Object.keys(TYPES).map(function(k){return'<option value="'+k+'"'+(k===sel?" selected":"")+">"+esc(TYPES[k])+"</option>"}).join("")}
 function renderSheet(){
   var f=S.sheet,h="";if(!f){closeSheet();return}
-  if(f.kind==="account"){
+  if(f.kind==="notif")h=vPushAsk();
+  else if(f.kind==="account"){
     var me=agent(S.me);
     h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p>'+vPushAccount()+'<div class="row"><button class="btn" data-act="pinform">Changer mon code</button></div><div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
   }else if(f.kind==="pin"){
@@ -794,7 +812,7 @@ var A={
   mpm:function(d){S.mpM=d.m;render(true)},
   mpack:function(d,el){el.disabled=true;var tk=S.token;rpc("ct_mon_ack",{p_token:tk,p_month:d.m,p_ver:+d.v}).then(function(j){if(tk!==S.token)return;
     if(!j||j.error){if(j&&j.error==="session"){doLogout(true);return}el.disabled=false;toast(j&&ERR[j.error]||"Action refusée.");loadMon(true);return}
-    S.mpM=d.m;S.monRaw=JSON.stringify(j);offSave(j);setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.")},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
+    S.mpM=d.m;S.monRaw=JSON.stringify(j);offSave(j);setMon(j);render(true);window.scrollTo(0,0);toast("C'est confirmé, merci.");S.pushSeen=false;pushAsk()},function(){el.disabled=false;toast("Connexion impossible. Vérifie ton réseau et réessaie.")})},
   offgo:function(){var i=$("#o-pin"),p=String(i&&i.value||"").trim(),b=$('[data-act="offgo"]');if(p.length<4){offShow("Le code doit faire au moins 4 chiffres.");return}if(b)b.disabled=true;offTry(p)},
   offnet:function(){offLeave();if(S.token){S.neterr=false;render(true);load()}else startLogin()},
   pboff:function(d,el){var on=el.getAttribute("aria-checked")!=="true";el.disabled=true;call("ct_pub_offline",{p_on:on}).then(function(j){el.disabled=false;if(!j)return;S.acOff=on;toast(on?"Hors ligne autorisé.":"Hors ligne coupé.");render(true);loadMon(true)})},
@@ -846,14 +864,6 @@ var A={
     }).then(function(sub){P.sub=sub;return call("ct_push_subscribe",{p_sub:sub.toJSON()})
     }).then(function(j){if(j){P.on=true;P.synced=true;toast("Notifications activées sur ce téléphone.")}
     }).catch(function(){toast(P.perm==="denied"?"Notifications refusées. Tu peux les autoriser dans les réglages du téléphone.":P.perm==="granted"?"Activation impossible pour le moment. Réessaie plus tard.":"Notifications non activées.")
-    }).then(pushDone);
-  },
-  pushoff:function(){
-    if(P.busy)return;P.busy=true;var s=P.sub,ep=s&&s.endpoint;
-    Promise.resolve(s?s.unsubscribe():true).catch(function(){}).then(function(){
-      P.on=false;P.sub=null;P.synced=false;
-      if(ep)call("ct_push_unsubscribe",{p_endpoint:ep});
-      toast("Notifications désactivées sur ce téléphone.");
     }).then(pushDone);
   },
   /* login */
@@ -953,8 +963,8 @@ document.addEventListener("input",function(e){var el=e.target,d=el.dataset;
   else if(S.draft){if(d.d)S.draft[d.d]=el.value;else if(d.q!=null&&d.q!=="")S.draft.quotas[d.q]=el.value;else if(d.b!=null&&d.k)S.draft.blocked[+d.b][d.k]=el.value}});
 document.addEventListener("focusout",function(){if(S.dirty){S.dirty=false;setTimeout(function(){render()},60)}});
 document.addEventListener("submit",function(e){e.preventDefault()});
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet){monAt=0;load()}});
-setInterval(function(){if(!document.hidden&&S.token&&S.ready&&!S.sheet&&!S.draft)load()},60000);
+document.addEventListener("visibilitychange",function(){if(document.hidden){P.hid=Date.now();return}if(S.token&&S.ready){pushBack();if(!S.sheet||S.sheet.kind==="notif"){monAt=0;load()}}});
+setInterval(function(){if(!document.hidden&&S.token&&S.ready&&(!S.sheet||S.sheet.kind==="notif")&&!S.draft)load()},60000);
 
 (function init(){
   S.team=store("ct_team");
