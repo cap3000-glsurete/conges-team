@@ -1,7 +1,7 @@
 {
-  "version": "2.6.2",
+  "version": "2.6.3",
   "date": "2026-12-31",
   "nouveautes": [
-    "Administration : le journal d'activité s'ouvre dans une fenêtre"
+    "Administration : un menu court, chaque partie s'ouvre dans sa fenêtre"
   ]
 }
