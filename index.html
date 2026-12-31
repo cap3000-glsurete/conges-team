@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.1">
+<meta name="app-version" content="2.6.2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -103,6 +103,12 @@ textarea{min-height:64px;resize:vertical}
 .check{width:20px;height:20px;accent-color:var(--accent)}
 @media (max-width:420px){.grid2{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:no-preference){.btn,.day{transition:background-color .12s}}
+#sheet .box.jrb{height:92%;overflow:hidden}
+#jr-l{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);padding-right:4px}
+#jr-l::-webkit-scrollbar{width:9px}#jr-l::-webkit-scrollbar-thumb{background:var(--muted);border-radius:5px}#jr-l::-webkit-scrollbar-track{background:var(--line);border-radius:5px}
+#jr-q{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:16px}
+.jr-f{display:flex;gap:6px;flex-wrap:wrap}
+@media (min-width:760px){#sheet:has(.jrb){align-items:center}#sheet .box.jrb{height:80%;border-radius:14px}}
 .jr-day{margin:14px 0 4px;font-weight:700;color:var(--muted);font-size:13px}.jr-day::first-letter{text-transform:uppercase}
 .jr{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:flex-start}
 .jr>i{font-style:normal;color:var(--muted);width:42px;flex:none}.jr>b{width:96px;flex:none;overflow:hidden;text-overflow:ellipsis}
@@ -134,7 +140,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.6.1"></script>
+<script src="version.js?v=2.6.2"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -624,11 +630,11 @@ function vMgr(){
     h+='<h3>Périodes bloquées</h3>'+(D.blocked.length?"":'<p class="small muted">Aucune période bloquée.</p>')+D.blocked.map(function(b,i){return'<div class="card" style="padding:10px"><label class="f">Nom<input type="text" id="c-bl'+i+'" data-b="'+i+'" data-k="label" value="'+esc(b.label)+'"></label><div class="grid2"><label class="f">Du<input type="date" id="c-bf'+i+'" data-b="'+i+'" data-k="from" value="'+esc(b.from)+'"></label><label class="f">Au<input type="date" id="c-bt'+i+'" data-b="'+i+'" data-k="to" value="'+esc(b.to)+'"></label></div><button class="btn sm danger" data-act="bdel" data-i="'+i+'">Supprimer cette période</button></div>'}).join("")+
       '<div class="row"><button class="btn sm" data-act="badd">Ajouter une période</button></div><button class="btn pri" data-act="crsave">Enregistrer les critères</button></section>';
   }else if(S.sec==="jr"&&S.owner){
-    h+='<section class="card"><h2>Administration</h2><p class="small muted">Réservé à toi. Tu reçois une alerte sur ton téléphone pour : chaque nouvel appareil, chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h), et quand un autre responsable crée un responsable, change un rôle, efface un code ou supprime un agent. Les connexions sont dans le journal ci-dessous, catégorie « Connexions ».</p><div class="row"><button class="btn danger" data-act="killall">Tout déconnecter (sauf cet appareil)</button><button class="btn" data-act="jrcat" data-c="connexion">Voir les connexions</button></div></section>'+vVersion();
+    h+='<section class="card"><h2>Administration</h2><p class="small muted">Réservé à toi. Tu reçois une alerte sur ton téléphone pour : chaque nouvel appareil, chaque compte bloqué (5 codes faux : 15 min, puis 1 h, puis 24 h), et quand un autre responsable crée un responsable, change un rôle, efface un code ou supprime un agent. Le journal garde qui a fait quoi pendant 30 jours : planning, congés, réglages, comptes et connexions.</p><div class="row"><button class="btn pri" data-act="jropen" data-c="all">Ouvrir le journal</button><button class="btn danger" data-act="killall">Tout déconnecter (sauf cet appareil)</button><button class="btn" data-act="jropen" data-c="connexion">Voir les connexions</button></div></section>'+vVersion();
     h+=vAccess();
     h+='<section class="card"><h3>Code d\'équipe</h3><p class="small muted">Demandé une fois sur chaque appareil. Si tu le changes, tout le monde devra saisir le nouveau.</p><label class="f">Nouveau code d\'équipe (6 caractères ou plus)<input type="text" id="c-team" autocomplete="off" spellcheck="false"></label><button class="btn" data-act="teamset" style="align-self:flex-start">Changer le code d\'équipe</button></section>';
     h+='<section class="card"><h3>Sauvegarde</h3><p class="small muted">Une copie complète est faite automatiquement chaque mercredi et chaque dimanche dans la base (les 12 dernières sont gardées), et une autre chaque nuit en dehors du serveur. Tu peux aussi télécharger une copie sur ton téléphone ou ton PC. Les codes des agents et le code d\'équipe n\'y figurent pas.</p><button class="btn" data-act="backup" style="align-self:flex-start">Télécharger une sauvegarde</button></section>';
-    h+=snapView()+jrView();
+    h+=snapView();
   }else{
     h+='<section class="card"><h2>Historique</h2>'+(S.hist.length?'<div class="list">'+S.hist.map(function(x){var r=reqBy(x.requestId),sx=x.swapId?(S.swaps||[]).filter(function(y){return y.id===x.swapId})[0]:null;return'<div class="item"><div><div class="t">'+esc(x.act)+(r?" · "+esc(aName(r.agentId)):"")+'</div><div class="small muted">'+(r?reqLine(r):sx?swapLine(sx):"")+(x.note?" · "+esc(x.note):"")+'</div></div><span class="small muted">'+fmtDT(x.at)+" · "+esc(x.by?aName(x.by):"")+"</span></div>"}).join("")+"</div>":'<p class="small muted">Rien pour le moment. Chaque demande, validation, refus et envoi RH est gardé ici.</p>')+"</section>";
   }
@@ -669,8 +675,10 @@ function vVersion(){var v=window.APP_VERSION;if(!v)return"";var p=String(v.date)
 document.addEventListener("appversion",function(){if(S.sec==="jr"&&S.tab==="mgr")render()});
 function jrLoad(more){var J=S.jr;if(J.loading)return;J.loading=true;
   var last=more&&J.items.length?J.items[J.items.length-1].at:null;
-  call("ct_activity",last?{p_before:last}:{}).then(function(j){J.loading=false;J.done=true;if(!j)return render(true);
-    J.items=(more?J.items:[]).concat(j.items||[]);J.more=!!j.more;render(true)});}
+  call("ct_activity",last?{p_before:last}:{}).then(function(j){J.loading=false;J.done=true;if(!j)return jrDraw();
+    J.items=(more?J.items:[]).concat(j.items||[]);J.more=!!j.more;jrDraw(!more)});}
+/* le journal vit dans une fenêtre : on ne redessine qu'elle, sans remonter la liste (sauf nouveau filtre) */
+function jrDraw(top){if(!S.sheet||S.sheet.kind!=="jr")return;var l=$("#jr-l"),y=l&&!top?l.scrollTop:0;renderSheet();l=$("#jr-l");if(l)l.scrollTop=y}
 function jrD(d){if(!d)return"";var x=new Date(d+"T12:00:00");return x.toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit"})}
 function jrCell(c){if(!c)return"vide";if(c.k==="VAC")return(c.p||"Vacation")+(c.s?" "+c.s+"–"+c.e:"");return c.k||"vide"}
 function jrTxt(x){
@@ -684,11 +692,12 @@ function jrTxt(x){
   if(x.t==="act"){var d=x.detail,ex="";if(d&&typeof d==="object"&&!d.avant){ex=Object.keys(d).map(function(k){var v=d[k];var RV={resp:"responsable",agent:"agent","true":"oui","false":"non"},f=function(z){return z==null?"vide":RV[String(z)]||z};return Array.isArray(v)?esc(k)+" : "+esc(f(v[0]))+" → "+esc(f(v[1])):esc(k)+" : "+esc(v)}).join(" ; ")}
     return esc(x.label)+(ex?' <span class="muted">('+ex+")</span>":"")}
   return esc(x.t)}
-function jrView(){var J=S.jr;if(!J.done){jrLoad(false);return'<section class="card"><p class="muted">Chargement du journal…</p></section>'}
+function jrView(){var J=S.jr,head='<div class="row between" style="flex-wrap:nowrap"><h2>Journal d\'activité</h2><button class="btn sm" data-act="close">Fermer</button></div>';
+  if(!J.done){jrLoad(false);return head+'<p class="muted">Chargement du journal…</p>'}
   var q=(J.q||"").toLowerCase(),list=J.items.filter(function(x){return(J.cat==="all"||x.cat===J.cat)&&(!q||JSON.stringify([x.by,x.agent,x.sfrom,x.sto,x.label]).toLowerCase().indexOf(q)>=0)});
-  var h='<section class="card"><h2>Journal d\'activité</h2><p class="muted small">Qui a fait quoi, et quand : planning, congés, réglages, comptes et connexions. 30 derniers jours, mis à jour chaque nuit. Visible seulement par toi, personne ne peut le modifier.</p><div class="row" style="flex-wrap:wrap;gap:6px">'+
+  var h=head+'<div class="jr-f">'+
     Object.keys(JRCAT).map(function(k){return'<button type="button" class="btn sm" data-act="jrcat" data-c="'+k+'" aria-pressed="'+(J.cat===k)+'"'+(J.cat===k?' style="font-weight:700;outline:2px solid currentColor"':"")+">"+JRCAT[k]+"</button>"}).join("")+
-    '</div><label class="f" style="margin-top:8px">Filtrer par nom<input type="search" id="jr-q" value="'+esc(J.q||"")+'" placeholder="ex. un agent ou un responsable"></label>';
+    '</div><input type="search" id="jr-q" aria-label="Chercher un nom" value="'+esc(J.q||"")+'" placeholder="Chercher un nom"><div id="jr-l" tabindex="0">';
   var day="",out=[],i=0;
   while(i<list.length){var x=list[i],dt=new Date(x.at),dk=dt.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
     if(dk!==day){day=dk;out.push('<div class="jr-day">'+dk+"</div>")}
@@ -698,7 +707,7 @@ function jrView(){var J=S.jr;if(!J.done){jrLoad(false);return'<section class="ca
     out.push('<div class="jr"><i>'+hh+"</i><b>"+esc(x.by||"—")+'</b><span><span class="jr-c '+esc(x.cat)+'">'+esc(JRCAT[x.cat]||x.cat)+"</span>"+body+"</span></div>");i=j}
   h+=out.length?out.join(""):'<p class="muted">Rien à afficher'+(J.cat!=="all"||q?" avec ce filtre (dans ce qui est chargé)":"")+".</p>";
   if(J.more)h+='<p><button type="button" class="btn" data-act="jrmore"'+(J.loading?" disabled":"")+">Voir plus ancien</button></p>";
-  return h+"</section>"}
+  return h+"</div>"}
 
 /* ---------- Sheets (modals) ---------- */
 function openSheet(s){S.sheet=s;renderSheet()}
@@ -706,7 +715,9 @@ function closeSheet(){S.sheet=null;$("#sheet").classList.remove("open")}
 function typeOpts(sel,empty){return(empty?'<option value="">Choisir le motif</option>':"")+Object.keys(TYPES).map(function(k){return'<option value="'+k+'"'+(k===sel?" selected":"")+">"+esc(TYPES[k])+"</option>"}).join("")}
 function renderSheet(){
   var f=S.sheet,h="";if(!f){closeSheet();return}
+  $("#box").classList.toggle("jrb",f.kind==="jr");
   if(f.kind==="notif")h=vPushAsk();
+  else if(f.kind==="jr")h=jrView();
   else if(f.kind==="account"){
     var me=agent(S.me);
     h="<h2>"+esc(me?me.name:"Mon compte")+'</h2><p class="small muted">'+(me&&me.poste?esc(me.poste)+" · ":"")+(S.mgr?"Responsable":"Agent")+'</p>'+vPushAccount()+'<div class="row"><button class="btn" data-act="pinform">Changer mon code</button></div><div class="row"><button class="btn danger" data-act="logout">Me déconnecter</button><button class="btn" data-act="close">Fermer</button></div>';
@@ -823,7 +834,8 @@ var A={
   pbrel:function(d,el){el.disabled=true;call("ct_pub_relance",{p_month:S.pb.month,p_agent:d.id}).then(function(j){el.disabled=false;if(!j)return;S.pb=j;toast("Rappel envoyé.");render(true)})},
   pbacc:function(d,el){var on=el.getAttribute("aria-checked")!=="true";el.disabled=true;call("ct_pub_access",{p_agent:d.id,p_on:on}).then(function(j){el.disabled=false;if(!j)return;
     (S.ac||[]).forEach(function(a){if(a.id===d.id)a.voit=on});S.pb=null;toast(on?"Accès ouvert.":"Accès fermé.");render(true);if(d.id===S.me)loadMon(true)})},
-  jrcat:function(d){S.jr.cat=d.c;render(true)},
+  jropen:function(d){S.jr.cat=d.c;S.jr.q="";S.jr.done=false;openSheet({kind:"jr"})},
+  jrcat:function(d){S.jr.cat=d.c;jrDraw(true)},
   snaplist:function(){var el=document.getElementById("snap-m");if(!el||!/^\d{4}-\d{2}$/.test(el.value)){toast("Choisis un mois.");return}S.snap.month=el.value;S.snap.items=null;snapLoad()},
   snapput:function(d,el){var K=S.snap,x=(K.items||[]).filter(function(y){return String(y.id)===String(d.id)})[0];if(!x||K.busy)return;
     var quoi=d.w==="besoins"?"les besoins":"le planning";
@@ -955,7 +967,7 @@ document.addEventListener("click",function(e){
   var el=e.target.closest("[data-act]");if(!el||el.disabled)return;var fn=A[el.dataset.act];if(fn)fn(el.dataset,el)});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();var fn=A[e.target.dataset.enter];if(fn)fn({})}});
 document.addEventListener("input",function(e){var el=e.target,d=el.dataset;
-  if(el.id==="jr-q"){S.jr.q=el.value;clearTimeout(S.jrT);S.jrT=setTimeout(function(){render(true);var f=document.getElementById("jr-q");if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}},250);return}
+  if(el.id==="jr-q"){S.jr.q=el.value;clearTimeout(S.jrT);S.jrT=setTimeout(function(){jrDraw(true);var f=document.getElementById("jr-q");if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}},250);return}
   if(d.f&&S.sheet){S.sheet[d.f]=el.value;if(S.sheet.kind==="req"){if(d.f==="from"&&(!S.sheet.to||S.sheet.to<el.value)){S.sheet.to=el.value;var t=$("#s-to");if(t)t.value=el.value}updVerdict()}}
   else if(d.fc&&S.sheet){S.sheet[d.fc]=el.checked}
   else if(d.hr){if(el.checked)delete S.hrOff[d.hr];else S.hrOff[d.hr]=true}
