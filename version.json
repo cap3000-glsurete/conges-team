@@ -1,7 +1,9 @@
 {
-  "version": "2.6.5",
+  "version": "2.7",
   "date": "2027-01-01",
   "nouveautes": [
-    "Planning : une vacation peut être en partie dans le besoin, en partie en plus"
+    "Congés : tu es prévenu quand ta demande est validée, refusée ou annulée",
+    "Compteur CP : N-1 et N séparés, il avance tout seul",
+    "Planning : repères sur les dimanches de repos et la moyenne sur 12 semaines"
   ]
 }

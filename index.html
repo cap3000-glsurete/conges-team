@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.5">
+<meta name="app-version" content="2.7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -142,7 +142,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.6.5"></script>
+<script src="version.js?v=2.7"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -181,6 +181,8 @@ function actives(){return S.agents.filter(function(a){return a.active!==false}).
 function live(r){return r.status==="pending"||r.status==="approved"||r.status==="busy"}
 /* demandes des collègues vues par un agent : « busy », sans nom ni statut */
 function isMineOrMgr(r){return S.mgr||r.agentId===S.me}
+/* une seule règle de délai : le 17 du mois d'avant (la même que le bandeau et les rappels) */
+function limOf(d){var y=+d.slice(0,4),m=+d.slice(5,7)-1;if(m<1){m=12;y--}return y+"-"+pad(m)+"-"+pad(DEADLINE)}
 function absOn(d,except){return S.requests.filter(function(r){return live(r)&&r.from<=d&&d<=r.to&&r.id!==except})}
 
 /* Jours décomptés : tous les jours sauf les dimanches et les jours fériés français. */
@@ -196,16 +198,32 @@ function nDays(r){return r.half?(counted(r.from)?0.5:0):cpDays(r.from,r.to)}
 function dur(r){return r.half?(r.type==="CP"?nDays(r):0.5):(r.type==="CP"?cpDays(r.from,r.to):diff(r.from,r.to)+1)}
 /* Compteur de CP : seuls les congés payés sont déduits du solde. */
 /* Compteur de CP : solde saisi à une date + acquisition mensuelle (2,5 j ouvrables par défaut, aussi pour les temps partiels), moins les CP pris depuis. */
-function monthsSince(d){if(!d)return 0;var a=pd(d),b=pd(today());var m=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth())-(b.getDate()<a.getDate()?1:0);return Math.max(0,m)}
-function cpBase(a){return(a&&a.cpDate)||cfg().cpFrom||""}
-function cpUsed(id,st){var a=agent(id),from=cpBase(a);return S.requests.filter(function(r){return r.agentId===id&&r.type==="CP"&&r.status===st&&(!from||r.from>=from)}).reduce(function(s,r){return s+nDays(r)},0)}
+/* Solde de la fiche de paie à une date : CP N-1 (à prendre avant le 31/05) et CP N (en cours d'acquisition).
+   Ensuite tout avance seul : +2,5 j à chaque fin de mois dans N ; le 1er juin N devient N-1 ; les CP pris sortent de N-1 d'abord.
+   Sans date, le solde ne peut pas avancer : il reste affiché tel quel. */
 function r2(n){return Math.round(n*100)/100}
 function cpHours(a,days){return a&&a.hoursWeek?r2(days*(+a.hoursWeek)/6):null}
-function cpInfo(a){var has=!!a&&a.cpSolde!=null&&a.cpSolde!==""&&!isNaN(+a.cpSolde),ok=a?cpUsed(a.id,"approved"):0,pe=a?cpUsed(a.id,"pending"):0;
-  var rate=a&&a.cpRate!=null?+a.cpRate:2.5,mo=a&&a.cpDate?monthsSince(a.cpDate):0,gain=r2(rate*mo),acq=has?r2(+a.cpSolde+gain):null;
-  return{has:has,base:has?+a.cpSolde:null,date:a&&a.cpDate||"",gain:gain,months:mo,rate:rate,acq:acq,ok:ok,pend:pe,left:has?r2(acq-ok):null}}
-function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";var hh=cpHours(a,i.left);
-  return"CP restants : "+fmtJ(i.left)+" j"+(hh!=null?" (≈ "+fmtJ(hh)+" h)":"")+" · "+(i.date?"solde de "+fmtJ(i.base)+" j au "+fmtS(i.date)+(i.gain?" + "+fmtJ(i.gain)+" j acquis depuis":""):"acquis "+fmtJ(i.acq)+" j")+", pris "+fmtJ(i.ok)+(i.pend?", en attente "+fmtJ(i.pend):"")}
+function cpDaysOf(a,st,after){var o=[];S.requests.forEach(function(r){if(r.agentId!==a.id||r.type!=="CP"||r.status!==st)return;
+    if(r.half){if(after(r.from)&&counted(r.from))o.push([r.from,.5]);return}
+    for(var d=r.from,i=0;d<=r.to&&i<400;d=addDays(d,1),i++)if(after(d)&&counted(d))o.push([d,1])});
+  if(st==="approved")(a.cpPlan||[]).forEach(function(d){if(after(d)&&counted(d))o.push([d,1])});
+  return o.sort(function(x,y){return x[0]<y[0]?-1:1})}
+function sumV(l){return l.reduce(function(t,x){return t+x[1]},0)}
+function monthEnd(d){var p=d.split("-");return iso(new Date(+p[0],+p[1],0))}
+function cpInfo(a){
+  if(!a||a.cpSolde==null||a.cpSolde===""||isNaN(+a.cpSolde)){var z=a?sumV(cpDaysOf(a,"pending",function(){return true})):0;return{has:false,pend:z,ok:0,left:null}}
+  var D=a.cpDate||"",T=today(),from=cfg().cpFrom||"",after=D?function(d){return d>D}:function(d){return!from||d>=from};
+  var L=cpDaysOf(a,"approved",after),pe=sumV(cpDaysOf(a,"pending",after)),n1=+a.cpSolde,n=+a.cpN||0,rep=0,rate=a.cpRate!=null?+a.cpRate:2.5,i=0;
+  function take(v,nFirst){if(nFirst){var y=Math.min(Math.max(n,0),v);n-=y;v-=y;n1-=v}else{var x=Math.min(Math.max(n1,0),v);n1-=x;n-=v-x}}
+  if(D){var E=monthEnd(D);if(E===D)E=monthEnd(addDays(D,1));
+    for(var g=0;g<600&&E<=T;g++){while(i<L.length&&L[i][0]<=E)take(L[i++][1]);n+=rate;
+      if(E.slice(5)==="05-31"&&T>E){rep=Math.max(0,n1);n1=n+Math.min(0,n1);n=0}E=monthEnd(addDays(E,1))}}
+  var fin=T.slice(5)<="05-31"?T.slice(0,4)+"-05-31":(+T.slice(0,4)+1)+"-05-31";
+  for(;i<L.length;i++)take(L[i][1],D&&L[i][0]>fin);
+  return{has:true,date:D,n1:r2(n1),n:r2(n),rep:r2(rep),fin:fin,rate:rate,ok:r2(sumV(L)),pend:r2(pe),left:r2(n1+n)}}
+function cpLine(a){var i=cpInfo(a);if(!i.has)return"Solde CP non renseigné";var hh=cpHours(a,i.left),tail=", pris "+fmtJ(i.ok)+(i.pend?", en attente "+fmtJ(i.pend):"");
+  if(!i.date)return"CP restants : "+fmtJ(i.left)+" j"+(hh!=null?" (≈ "+fmtJ(hh)+" h)":"")+tail+" · solde sans date, il n'avance pas tout seul";
+  return"CP N-1 : "+fmtJ(i.n1)+" j, à prendre avant le "+fmtS(i.fin)+" · CP N : "+fmtJ(i.n)+" j, en cours d'acquisition · total "+fmtJ(i.left)+" j"+(hh!=null?" (≈ "+fmtJ(hh)+" h)":"")+tail+(i.rep?" · "+fmtJ(i.rep)+" j non pris au 31/05, à voir avec le RH":"")}
 
 /* Criteria for one day, for one agent (or nobody). They warn, they never forbid: the manager decides. */
 function checkDay(d,ag,except){
@@ -215,7 +233,7 @@ function checkDay(d,ag,except){
   if(b)return{code:"bloque",abs:abs,label:b.label||"Période bloquée"};
   var others=ag?abs.filter(function(r){return r.agentId!==ag.id}):abs;
   if(ag&&others.length!==abs.length)return{code:"mine",abs:abs,pend:abs.some(function(r){return r.agentId===ag.id&&r.status==="pending"})};
-  if(diff(T,d)<c.noticeDays)return{code:"delai",abs:abs};
+  if(T>limOf(d))return{code:"delai",abs:abs,lim:limOf(d)};
   if(others.length>=c.maxAbsents)return{code:"complet",abs:abs};
   if(ag&&ag.poste&&c.quotas[ag.poste]!=null){
     var n=others.filter(function(r){var po=r.poste!=null?r.poste:(agent(r.agentId)||{}).poste;return po===ag.poste}).length;
@@ -227,7 +245,7 @@ function reason(r){var c=cfg();switch(r.code){
   case"passe":return"Date passée";
   case"bloque":return"Période bloquée : "+r.label;
   case"mine":return"Déjà en congé ce jour";
-  case"delai":return"Délai trop court : demande à faire "+c.noticeDays+" jours avant";
+  case"delai":return"Date limite passée : c'était le "+fmtS(r.lim);
   case"complet":return"Complet : "+c.maxAbsents+" absent"+(c.maxAbsents>1?"s":"")+" maximum par jour";
   case"poste":return"Complet pour le poste "+r.label;
   case"limite":return"Possible, dernière place";
@@ -254,7 +272,7 @@ function load(){
     var raw=JSON.stringify(j),same=S.ready&&!S.neterr&&raw===S.raw;S.raw=raw;
     if(same){loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();return}
     S.neterr=false;S.me=j.me.id;S.mgr=j.me.role==="resp";S.owner=!!j.me.owner;S.today=j.today;S.config=j.config;
-    S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
+    S.agents=(j.agents||[]).map(function(a){return{id:a.id,name:a.name,poste:a.poste||"",active:a.active,role:a.role,cpSolde:a.id===j.me.id?j.me.cp_solde:a.cp_solde,cpN:a.id===j.me.id?j.me.cp_n:a.cp_n,cpPlan:(a.id===j.me.id?j.me.cp_plan:a.cp_plan)||[],cpDate:a.id===j.me.id?j.me.cp_date:a.cp_date,cpRate:a.id===j.me.id?j.me.cp_rate:a.cp_rate,hoursWeek:a.id===j.me.id?j.me.hours_week:a.hours_week,hasPin:a.has_pin,locked:a.locked}});
     S.requests=j.requests||[];S.swaps=j.swaps||[];S.hist=j.history||[];S.ready=true;pushSync();setTimeout(pushAsk,900);
     if(!S.mgr&&S.tab==="mgr")S.tab="cal";
     render();loadMon();if(S.mgr&&S.tab==="mgr"&&S.sec==="pl")loadPub();
@@ -304,25 +322,25 @@ function hTxt(n){return String(r2(+n)).replace(".",",")+" h"}
 function pmTxt(m){return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+pad(m%60):"")}
 function dayTxt(d,long){var x=pd(d);return(long?["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."])[x.getDay()]+" "+(x.getDate()===1&&long?"1er":x.getDate())}
 function cellTxt(c){if(!c)return"repos";
-  if(c.k==="VAC")return c.s+"–"+c.e+(c.p&&PPOST[c.p]?" "+PPOST[c.p][0]:"")+(c.rt?", retard "+pmTxt(c.rt):"")+(c.pm?", pause "+pmTxt(c.pm):"");
+  if(c.k==="VAC")return c.s+"–"+(c.hx||c.e)+(c.p&&PPOST[c.p]?" "+PPOST[c.p][0]:"")+(c.hx?" puis "+c.hx+"–"+c.e+" en plus":"")+(c.rt?", retard "+pmTxt(c.rt):"")+(c.pm?", pause "+pmTxt(c.pm):"");
   return{CP:"congés payés",FOR:"formation",FERME:"site fermé",ABS:"absent"+(c.s?" (prévu "+c.s+"–"+c.e+")":"")}[c.k]||(TYPES[c.t]||"absence").toLowerCase()}
 function pRow(d,c,ch){
-  var bg="",ink="",t="",e=[],h="";
+  var bg="",ink="",t="",e=[],h="",more="";
   if(!c)t="Repos";
   else{
-    if(c.k==="VAC"){var P0=PPOST[c.p]||["","#D3E4F7"];bg=P0[1];ink=P0[2]||"";t=esc(c.s)+"–"+esc(c.e);if(P0[0])e.push(P0[0]+(c.p2==="CDP"?" / chef de poste":""));if(c.hb)e.push("en plus");if(c.rpl)e.push("remplacement");if(c.rt)e.push("retard "+pmTxt(c.rt))}
+    if(c.k==="VAC"){var P0=PPOST[c.p]||["","#D3E4F7"];bg=P0[1];ink=P0[2]||"";t=esc(c.s)+"–"+esc(c.hx||c.e);if(P0[0])e.push(P0[0]+(c.p2==="CDP"?" / chef de poste":""));if(c.hx)more="<br>"+esc(c.hx)+"–"+esc(c.e)+" <em>en plus</em>";else if(c.hb)e.push("en plus");if(c.rpl)e.push("remplacement");if(c.rt)e.push("retard "+pmTxt(c.rt))}
     else if(c.k==="CP"){bg="#FFF2CC";t="Congés payés"}else if(c.k==="FOR"){bg="#FFC000";t="Formation"}else if(c.k==="FERME"){t="Site fermé"}
     else if(c.k==="ABS"){bg="#F4C7C3";t="Absent";if(c.s)e.push("prévu "+esc(c.s)+"–"+esc(c.e))}
     else{bg="#E4DCEF";t=esc(TYPES[c.t]||"Absence")}
     if(+c.h)h=hTxt(c.h)}
   var st=bg?' style="background:'+bg+(ink?";color:"+ink:"")+'"':"";
-  return'<div class="pd'+(c?"":" r")+(ch!==undefined?" m":"")+(d===today()?" now":"")+'"><i>'+dayTxt(d)+"</i><span"+st+">"+t+(e.length?" <em>"+e.join(", ")+"</em>":"")+"</span><u"+st+">"+h+"</u>"+(ch!==undefined?"<small>Avant : "+esc(cellTxt(ch))+"</small>":"")+"</div>"}
+  return'<div class="pd'+(c?"":" r")+(ch!==undefined?" m":"")+(d===today()?" now":"")+'"><i>'+dayTxt(d)+"</i><span"+st+">"+t+(e.length?" <em>"+e.join(", ")+"</em>":"")+more+"</span><u"+st+">"+h+"</u>"+(ch!==undefined?"<small>Avant : "+esc(cellTxt(ch))+"</small>":"")+"</div>"}
 /* la vacation du jour, tant qu'elle n'est pas finie. Rien les jours de repos : la suite se lit dans la liste */
-function vacWhat(c){return(PPOST[c.p]||["Vacation"])[0]+(c.pm?", pause "+pmTxt(c.pm):"")}
+function vacWhat(c){return(PPOST[c.p]||["Vacation"])[0]+(c.hb&&!c.hx?", en plus":"")+(c.pm?", pause "+pmTxt(c.pm):"")}
 function vToday(){var T=today(),n=new Date(),now=pad(n.getHours())+":"+pad(n.getMinutes()),c=null;
   (S.mp||[]).forEach(function(m){if(m.data&&m.data.cells[T])c=m.data.cells[T]});
   if(!c||(c.k!=="VAC"&&c.k!=="FOR")||(c.e&&c.e>c.s&&c.e<=now))return"";
-  return'<div class="pnext"><span class="small">Aujourd\'hui</span><b>'+(c.s?esc(c.s)+"–"+esc(c.e):"Formation")+"</b>"+(c.k==="VAC"?vacWhat(c):"")+"</div>"}
+  return'<div class="pnext"><span class="small">Aujourd\'hui</span><b>'+(c.s?esc(c.s)+"–"+esc(c.hx||c.e):"Formation")+"</b>"+(c.k==="VAC"?vacWhat(c):"")+(c.hx?'<b style="margin-top:6px">'+esc(c.hx)+"–"+esc(c.e)+"</b>En plus":"")+"</div>"}
 function vPlan(){
   var L=S.mp||[];if(!L.length)return'<section class="card"><h2>Mon planning</h2><p class="muted">Rien n\'est encore publié. Tu recevras une notification quand ton planning sera prêt.</p></section>';
   var T=today().slice(0,7),has=function(f){return L.filter(f)[0]},m=has(function(x){return x.month===S.mpM})||(!S.offl&&has(function(x){return!x.ack}))||has(function(x){return x.month===T})||L[L.length-1];
@@ -551,7 +569,7 @@ function vCal(){
   for(var i=0;i<start;i++)h+="<div></div>";
   for(var d=1;d<=n;d++){var s=y+"-"+pad(mo+1)+"-"+pad(d),c=checkDay(s,me);
     h+='<button class="day '+c.code+(c.pend?" pend":"")+(s===S.day?" sel":"")+(s===T?" today":"")+'" data-act="day" data-iso="'+s+'" aria-label="'+esc(fmt(s)+", "+reason(c)+(c.pend?" (en attente)":"")+(c.abs.length?", "+c.abs.length+" absent"+(c.abs.length>1?"s":""):""))+'"><span class="n">'+d+"</span>"+(c.abs.length?'<span class="cnt '+(c.abs.some(function(r){return r.status==="pending"})?"cp":"ca")+'">'+c.abs.length+"</span>":"")+"</button>"}
-  h+='</div><div class="legend"><span><i class="sw" style="background:var(--ok-bg)"></i>Possible</span><span><i class="sw" style="background:var(--warn-bg)"></i>Dernière place</span><span><i class="sw" style="background:var(--bad-bg)"></i>Complet</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--off-bg) 0 3px,var(--line) 3px 5px)"></i>Bloqué</span><span><i class="sw" style="background:var(--off-bg)"></i>Délai trop court</span><span><i class="sw" style="background:var(--accent)"></i>Mon congé validé</span><span><i class="sw" style="border:2px dashed var(--accent)"></i>Mon congé en attente</span><span><i class="sw" style="background:var(--ok);border-radius:7px"></i>Absences validées</span><span><i class="sw" style="background:var(--warn);border-radius:7px"></i>Absence en attente</span></div></section>';
+  h+='</div><div class="legend"><span><i class="sw" style="background:var(--ok-bg)"></i>Possible</span><span><i class="sw" style="background:var(--warn-bg)"></i>Dernière place</span><span><i class="sw" style="background:var(--bad-bg)"></i>Complet</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--off-bg) 0 3px,var(--line) 3px 5px)"></i>Bloqué</span><span><i class="sw" style="background:var(--off-bg)"></i>Date limite passée</span><span><i class="sw" style="background:var(--accent)"></i>Mon congé validé</span><span><i class="sw" style="border:2px dashed var(--accent)"></i>Mon congé en attente</span><span><i class="sw" style="background:var(--ok);border-radius:7px"></i>Absences validées</span><span><i class="sw" style="background:var(--warn);border-radius:7px"></i>Absence en attente</span></div></section>';
   h+='<section class="card">';
   if(!S.day)h+='<p class="muted">'+(S.mgr?"Touche un jour pour voir qui est absent et si la date est possible.":"Touche un jour pour voir si la date est possible.")+'</p>';
   else{var c2=checkDay(S.day,me);
@@ -568,7 +586,7 @@ function vCal(){
   var inM=S.requests.filter(function(r){return live(r)&&isMineOrMgr(r)&&r.from<=z&&r.to>=a}).sort(function(p,q){return p.from<q.from?-1:1});
   h+='<section class="card"><h3>'+(S.mgr?"Absences du mois":"Mes absences du mois")+'</h3>'+(S.mgr?"":'<p class="small muted">Les demandes des collègues ne sont pas affichées. Les couleurs du calendrier en tiennent compte (nombre de demandes en cours par jour).</p>')+''+(inM.length?'<div class="list">'+inM.map(function(r){return'<div class="item"><div><div class="t">'+esc(aName(r.agentId))+'</div><div class="small muted">'+pubLine(r)+"</div></div>"+statusPill(r)+"</div>"}).join("")+"</div>":'<p class="small muted">Aucune absence posée sur ce mois.</p>')+"</section>";
   var c=cfg();
-  h+='<section class="card"><h3>Règles en vigueur</h3><p class="small">'+c.maxAbsents+" absent"+(c.maxAbsents>1?"s":"")+" maximum par jour · demande "+c.noticeDays+" jours avant"+
+  h+='<section class="card"><h3>Règles en vigueur</h3><p class="small">'+c.maxAbsents+" absent"+(c.maxAbsents>1?"s":"")+" maximum par jour · demande avant le "+DEADLINE+" du mois d'avant"+
     Object.keys(c.quotas).map(function(k){return" · "+esc(k)+" : "+esc(c.quotas[k])+" à la fois"}).join("")+'</p><p class="small muted">Ces règles avertissent sans bloquer : le responsable décide de chaque demande.</p>'+
     (c.blocked.length?'<p class="small muted">Périodes bloquées : '+c.blocked.map(function(b){return esc(b.label||"sans nom")+" ("+fmtS(b.from)+" au "+fmtS(b.to)+")"}).join(", ")+"</p>":"")+"</section>";
   return h;
@@ -600,9 +618,9 @@ function vMgr(){
     if(!p.length)h+='<p class="small muted">Aucune demande en attente.</p>';
     else h+='<div class="list">'+p.map(function(r){var ag=agent(r.agentId),k=ag?checkRange(ag,r.from,r.to,r.id):{bad:[]};
       var bad=k.bad.filter(function(b){return b.code!=="delai"&&b.code!=="passe"});
-      var late=!!r.createdAt&&diff(String(r.createdAt).slice(0,10),r.from)<c.noticeDays;
+      var late=!!r.createdAt&&iso(new Date(r.createdAt))>limOf(r.from);
       return'<div class="item"><div class="grow"><div class="t">'+esc(aName(r.agentId))+(ag&&ag.poste?' <span class="muted small">'+esc(ag.poste)+"</span>":"")+'</div><div class="small">'+reqLine(r)+'</div><div class="small muted">Demandé le '+fmtDT(r.createdAt)+(r.note?" · "+esc(r.note):"")+"</div>"+(ag&&r.type==="CP"?'<div class="small muted">'+esc(cpLine(ag))+"</div>":"")+
-        (bad.length?'<div class="small" style="color:var(--bad)">Hors critères sur '+bad.length+" jour"+(bad.length>1?"s":"")+" : "+esc(reason(bad[0]))+"</div>":"")+(late?'<div class="small" style="color:var(--bad)">Délai de prévenance non respecté</div>':"")+(!bad.length&&!late?'<div class="small" style="color:var(--ok)">Critères respectés</div>':"")+
+        (bad.length?'<div class="small" style="color:var(--bad)">Hors critères sur '+bad.length+" jour"+(bad.length>1?"s":"")+" : "+esc(reason(bad[0]))+"</div>":"")+(late?'<div class="small" style="color:var(--bad)">Demandé après la date limite</div>':"")+(!bad.length&&!late?'<div class="small" style="color:var(--ok)">Critères respectés</div>':"")+
         '</div><div class="row"><button class="btn sm pri" data-act="decide" data-id="'+r.id+'" data-s="approved">Valider</button><button class="btn sm danger" data-act="decide" data-id="'+r.id+'" data-s="refused">Refuser</button></div></div>'}).join("")+"</div>";
     h+="</section>";
     var sws=(S.swaps||[]).filter(function(x){return x.status==="accepted"||x.status==="proposed"}).sort(function(a,b){return a.give<b.give?-1:1});
@@ -627,7 +645,7 @@ function vMgr(){
   }else if(S.sec==="cr"){
     if(!S.draft)S.draft=JSON.parse(JSON.stringify({maxAbsents:c.maxAbsents,noticeDays:c.noticeDays,postes:c.postes,quotas:c.quotas,blocked:c.blocked,cpFrom:c.cpFrom}));
     var D=S.draft;
-    h+='<section class="card"><h2>Critères</h2><div class="grid2"><label class="f">Absents maximum par jour<input type="number" min="1" id="c-max" data-d="maxAbsents" value="'+esc(D.maxAbsents)+'"></label><label class="f">Délai de prévenance (jours)<input type="number" min="0" id="c-del" data-d="noticeDays" value="'+esc(D.noticeDays)+'"></label></div><label class="f">Compter les CP pris à partir du (début de la période, facultatif)<input type="date" id="c-cpf" data-d="cpFrom" value="'+esc(D.cpFrom)+'"></label>';
+    h+='<section class="card"><h2>Critères</h2><div class="grid2"><label class="f">Absents maximum par jour<input type="number" min="1" id="c-max" data-d="maxAbsents" value="'+esc(D.maxAbsents)+'"></label><p class="small muted" style="align-self:end">Date limite des demandes : le 17 du mois d\'avant, la même que dans les rappels.</p></div><label class="f">Compter les CP pris à partir du (début de la période, facultatif)<input type="date" id="c-cpf" data-d="cpFrom" value="'+esc(D.cpFrom)+'"></label>';
     h+='<h3>Quota par poste</h3><p class="small muted">Nombre d\'agents du même poste absents en même temps. Vide : pas de limite.</p>'+D.postes.map(function(p,i){return'<div class="row"><span class="grow">'+esc(p)+'</span><input type="number" min="0" style="width:84px" id="c-q'+i+'" data-q="'+esc(p)+'" value="'+esc(D.quotas[p]!=null?D.quotas[p]:"")+'" aria-label="Quota '+esc(p)+'"><button class="btn sm danger" data-act="pdel" data-i="'+i+'">Retirer</button></div>'}).join("")+
       '<div class="row"><input type="text" id="c-np" class="grow" placeholder="Nouveau poste" style="width:auto"><button class="btn sm" data-act="padd">Ajouter</button></div>';
     h+='<h3>Périodes bloquées</h3>'+(D.blocked.length?"":'<p class="small muted">Aucune période bloquée.</p>')+D.blocked.map(function(b,i){return'<div class="card" style="padding:10px"><label class="f">Nom<input type="text" id="c-bl'+i+'" data-b="'+i+'" data-k="label" value="'+esc(b.label)+'"></label><div class="grid2"><label class="f">Du<input type="date" id="c-bf'+i+'" data-b="'+i+'" data-k="from" value="'+esc(b.from)+'"></label><label class="f">Au<input type="date" id="c-bt'+i+'" data-b="'+i+'" data-k="to" value="'+esc(b.to)+'"></label></div><button class="btn sm danger" data-act="bdel" data-i="'+i+'">Supprimer cette période</button></div>'}).join("")+
@@ -665,7 +683,7 @@ function snapView(){var K=S.snap||(S.snap={month:today().slice(0,7),items:null,b
 }
 function snapLoad(){var K=S.snap,m=K.month;call("ct_snap_list",{p_month:m}).then(function(j){if(!j||K.month!==m)return;K.items=j.items||[];render(true)})}
 var JRCAT={all:"Tout",planning:"Planning",conges:"Congés",reglage:"Réglages et comptes",connexion:"Connexions"};
-var JRTYPE={CP:"Congés payés",ABS:"Absence",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUT:"Autre"};
+var JRTYPE={CP:"Congés payés",ABS:"Absence",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUT:"Autre",AUTRE:"Autre"};
 function devTxt(ua){if(!ua)return"appareil inconnu";
   var o=/Android/.test(ua)?"Android":/iPhone|iPad/.test(ua)?"iPhone/iPad":/Windows/.test(ua)?"Windows":/Mac OS/.test(ua)?"Mac":/Linux/.test(ua)?"Linux":"autre";
   var b=/Edg\//.test(ua)?"Edge":/SamsungBrowser/.test(ua)?"Samsung Internet":/Firefox\//.test(ua)?"Firefox":/CriOS|Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"";
@@ -761,9 +779,9 @@ function renderSheet(){
   }else if(f.kind==="ag"){
     var c=cfg(),self=f.id===S.me;
     h="<h2>"+(f.id?"Modifier l'agent":"Ajouter un agent")+'</h2><label class="f">Nom<input type="text" id="s-an" data-f="name" value="'+esc(f.name)+'"></label><label class="f">Poste<select id="s-ap" data-f="poste"><option value="">À définir</option>'+c.postes.map(function(p){return'<option'+(p===f.poste?" selected":"")+">"+esc(p)+"</option>"}).join("")+"</select></label>"+
-      '<h3>Congés payés</h3><div class="grid2"><label class="f">Solde de CP (jours)<input type="number" step="0.5" id="s-cp" data-f="cpSolde" value="'+esc(f.cpSolde)+'"></label><label class="f">Solde à la date du<input type="date" id="s-cpd" data-f="cpDate" value="'+esc(f.cpDate)+'"></label></div>'+
+      '<h3>Congés payés</h3><p class="small muted">Recopie les deux soldes de la fiche de paie, avec la date de fin de cette fiche.</p><div class="grid2"><label class="f">CP N-1, jours restants<input type="number" step="0.01" id="s-cp" data-f="cpSolde" value="'+esc(f.cpSolde)+'"></label><label class="f">CP N, jours acquis<input type="number" step="0.01" id="s-cpn" data-f="cpN" value="'+esc(f.cpN)+'"></label></div><div class="grid2"><label class="f">Soldes à la date du<input type="date" id="s-cpd" data-f="cpDate" value="'+esc(f.cpDate)+'"></label></div>'+
       '<div class="grid2"><label class="f">CP acquis par mois (jours)<input type="number" step="0.01" min="0" id="s-cpr" data-f="cpRate" value="'+esc(f.cpRate)+'"></label><label class="f">Heures par semaine (contrat)<input type="number" step="0.5" min="1" id="s-hw" data-f="hoursWeek" value="'+esc(f.hoursWeek)+'" placeholder="35"></label></div>'+
-      '<p class="small muted">Chaque mois, l\'appli ajoute les CP acquis au solde et retire les CP validés. 2,5 jours ouvrables par mois, temps partiels compris. Pour corriger (arrêt maladie, régularisation RH), ressaisis le solde avec la date du jour. Les heures servent à afficher l\'équivalent en heures (heures par semaine ÷ 6 par jour de CP).</p>'+
+      '<p class="small muted">Ensuite tout avance seul : les CP acquis s\'ajoutent à N à chaque fin de mois, les CP pris sortent de N-1 d\'abord, et le 1er juin N devient N-1. En cas d\'arrêt maladie ou de régularisation, recopie la nouvelle fiche de paie. Les heures servent à afficher l\'équivalent en heures (heures par semaine ÷ 6 par jour de CP).</p>'+
       (self?"":'<label class="row"><input class="check" type="checkbox" id="s-ar" data-fc="resp"'+(f.resp?" checked":"")+"> Accès responsable (valide les demandes, gère l'équipe)</label>")+
       (f.id&&!self?'<label class="row"><input class="check" type="checkbox" id="s-aa" data-fc="active"'+(f.active?" checked":"")+"> Agent actif</label>":"")+
       '<div class="row"><button class="btn pri" data-act="agsave">Enregistrer</button><button class="btn" data-act="close">Annuler</button></div>'+
@@ -929,13 +947,15 @@ var A={
   retype:function(d){var r=reqBy(d.id);if(r)openSheet({kind:"retype",r:r,type:r.type})},
   retypeok:function(){var f=S.sheet;act("ct_request_type",{p_id:f.r.id,p_type:f.type},"Motif corrigé.").then(function(ok){if(ok)closeSheet()})},
   /* team */
-  agnew:function(){openSheet({kind:"ag",id:"",name:"",poste:"",active:true,cpSolde:"",cpDate:today(),cpRate:"2.5",hoursWeek:"",resp:false})},
-  agedit:function(d){var a=agent(d.id);if(a)openSheet({kind:"ag",id:a.id,name:a.name,poste:a.poste||"",active:a.active!==false,cpSolde:a.cpSolde!=null?a.cpSolde:"",cpDate:a.cpDate||(a.cpSolde!=null?"":today()),cpRate:a.cpRate!=null?String(a.cpRate):"2.5",hoursWeek:a.hoursWeek!=null?String(a.hoursWeek):"",resp:a.role==="resp"})},
+  agnew:function(){openSheet({kind:"ag",id:"",name:"",poste:"",active:true,cpSolde:"",cpN:"",cpDate:"",cpRate:"2.5",hoursWeek:"",resp:false})},
+  agedit:function(d){var a=agent(d.id);if(a)openSheet({kind:"ag",id:a.id,name:a.name,poste:a.poste||"",active:a.active!==false,cpSolde:a.cpSolde!=null?a.cpSolde:"",cpN:a.cpN!=null?a.cpN:"",cpDate:a.cpDate||"",cpRate:a.cpRate!=null?String(a.cpRate):"2.5",hoursWeek:a.hoursWeek!=null?String(a.hoursWeek):"",resp:a.role==="resp"})},
   agsave:function(){var f=S.sheet,name=String(f.name||"").trim().slice(0,60);if(!name){toast("Indique un nom.");return}
     var num=function(v){v=String(v==null?"":v).replace(",",".");return v===""||isNaN(parseFloat(v))?null:parseFloat(v)};
-    var cs=num(f.cpSolde),cr=num(f.cpRate),hw=num(f.hoursWeek);
-    if(cs!=null&&!f.cpDate){toast("Indique la date à laquelle ce solde est valable.");return}
-    act("ct_agent_save",{p_id:f.id||null,p_name:name,p_poste:f.poste||"",p_active:!!f.active,p_cp:cs,p_role:f.resp||f.id===S.me?"resp":"agent",p_cp_date:cs!=null?f.cpDate:null,p_cp_rate:cr==null?2.5:cr,p_hours:hw},"Agent enregistré.").then(function(ok){if(ok)closeSheet()})},
+    var cs=num(f.cpSolde),cn=num(f.cpN),cr=num(f.cpRate),hw=num(f.hoursWeek);
+    if(cs==null&&cn!=null)cs=0;
+    var old=f.id?agent(f.id):null,same=old&&!old.cpDate&&String(old.cpSolde==null?"":old.cpSolde)===String(cs==null?"":cs)&&cn==null;
+    if(cs!=null&&!f.cpDate&&!same){toast("Indique la date de la fiche de paie.");return}
+    act("ct_agent_save",{p_id:f.id||null,p_name:name,p_poste:f.poste||"",p_active:!!f.active,p_cp:cs,p_role:f.resp||f.id===S.me?"resp":"agent",p_cp_date:cs!=null&&f.cpDate?f.cpDate:null,p_cp_n:cn,p_cp_rate:cr==null?2.5:cr,p_hours:hw},"Agent enregistré.").then(function(ok){if(ok)closeSheet()})},
   agpin:function(){var f=S.sheet;call("ct_agent_reset",{p_id:f.id}).then(function(j){if(!j||!j.code)return;openSheet({kind:"pincode",name:f.name,code:j.code,until:j.until});load()})},
   agdel:function(){var f=S.sheet;if(!f.sure){f.sure=true;renderSheet();return}
     call("ct_agent_delete",{p_id:f.id}).then(function(j){if(!j)return;closeSheet();toast(j.inactive?"Agent passé en inactif : ses congés restent dans l'historique.":"Agent supprimé.");load()})},

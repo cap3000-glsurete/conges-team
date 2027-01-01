@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.5">
+<meta name="app-version" content="2.7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -201,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.6.5"></script>
+<script src="../version.js?v=2.7"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -412,7 +412,35 @@ function computeAlerts(cells){
   out.sort(function(x,y){return x.level===y.level?(x.dates[0]<y.dates[0]?-1:x.dates[0]>y.dates[0]?1:0):(x.level==="r"?-1:1)});
   return out;
 }
-function monthAlerts(){return computeAlerts(allCells()).filter(function(a){return a.dates.some(function(d){return d.slice(0,7)===S.month})})}
+/* Règles sur plusieurs semaines : elles ont besoin du passé (S.hist, envoyé par la base). Elles préviennent, le responsable tranche.
+   Convention prévention-sécurité, art. 7.01 : 2 dimanches de repos par mois en moyenne sur 3 mois (temps plein), 46 h en moyenne sur 12 semaines.
+   Code du travail, L3121-22 : 44 h en moyenne sur 12 semaines, sauf accord. */
+var FT=120; /* heures dans le mois à partir desquelles on considère un temps plein */
+function prevMonths(){var H=S.hist,a=prevMonth(S.month),b=prevMonth(a),o=[];if(!H||!H.du)return o;[b,a].forEach(function(m){if(H.du<=m+"-01")o.push(m)});return o}
+function sundays(m){return monthDays(m).filter(function(d){return dow(d)===6})}
+/* dimanches de repos sur la période (2 mois d'avant s'ils sont dans l'appli + ce mois), avec les cases données */
+function sunState(ag,cells){var ms=prevMonths(),tot=0,w=0,hd=(S.hist&&S.hist.dim&&S.hist.dim[ag.id])||[];
+  ms.forEach(function(m){tot+=sundays(m).length;w+=hd.filter(function(d){return d.slice(0,7)===m}).length});
+  var cur=sundays(S.month),wk=cur.filter(function(d){return isWork(cells[ag.id+"|"+d])});
+  return{n:ms.length+1,ms:ms,off:tot-w+cur.length-wk.length,need:2*(ms.length+1),cur:cur.length,wk:wk}}
+function longAlerts(cells){
+  var out=[],H=S.hist;
+  Object.keys(S.cells).forEach(function(k){var s=S.cells[k],x=S.abs[k];if(s.k!=="CP"||s.d.slice(0,7)!==S.month||!agent(s.a)||noCp(s.d)||(x&&x.t==="CP"))return;
+    out.push({key:"cpseul|"+s.a+"|"+s.d+"|-",level:"o",a:s.a,dates:[s.d],type:"cpseul",text:"CP posé seulement dans le planning. Il est retiré de son compteur, mais il ne partira pas dans l'envoi RH : saisis la demande dans CongésTeam."})});
+  if(!H||!H.du)return out;
+  var ws=weeks(S.month),w0=ws[0];
+  S.agents.forEach(function(ag){if(ag.active===false)return;
+    var sem=(H.sem||{})[ag.id]||{};
+    function wh(w){return w<w0?+sem[w]||0:weekDays(w).reduce(function(t,d){var s=cells[ag.id+"|"+d];return t+(isWork(s)?counted(s,ag):0)},0)}
+    var worst=null;ws.forEach(function(w){var a=add(w,-77);if(a<H.du)return;var t=0;for(var x=a;x<=w;x=add(x,7))t+=wh(x);t/=12;if(t>44.005&&(!worst||t>worst.t))worst={t:t,a:a,w:w}});
+    if(worst){var d=weekDays(worst.w).filter(function(z){return z.slice(0,7)===S.month});d=d.filter(function(z){return isWork(cells[ag.id+"|"+z])})[0]||d[0];
+      out.push({key:"moy12|"+ag.id+"|"+worst.w+"|"+num(worst.t),level:worst.t>46.005?"r":"o",a:ag.id,dates:[d],type:"moy12",text:hh(worst.t)+" par semaine en moyenne sur 12 semaines (du "+dm(worst.a)+" au "+dm(add(worst.w,6))+"). Repères : 44 h au Code du travail, 46 h dans la convention."})}
+    if((ag.fill||{}).tp||monthHours(cells,ag.id)<FT)return;
+    var z=sunState(ag,cells);if(z.off>=z.need||!z.wk.length)return;
+    var per=z.ms.concat([S.month]).map(function(m){return monthName(m)});per=per.length>1?per.slice(0,-1).join(", ")+" et "+per[per.length-1]:per[0];
+    out.push({key:"dim|"+ag.id+"|"+S.month+"|"+z.off,level:"o",a:ag.id,dates:[z.wk[z.wk.length-1]],type:"dim",text:z.off+" dimanche"+(z.off>1?"s":"")+" de repos sur "+per+". Repère de la convention : 2 par mois en moyenne, soit "+z.need+". Si tu peux, libère-lui un dimanche."})});
+  return out}
+function monthAlerts(){var C=allCells();return computeAlerts(C).concat(longAlerts(C)).sort(function(x,y){return x.level===y.level?(x.dates[0]<y.dates[0]?-1:x.dates[0]>y.dates[0]?1:0):x.level==="r"?-1:1}).filter(function(a){return a.dates.some(function(d){return d.slice(0,7)===S.month})})}
 
 /* ---------- need covered ---------- */
 /* 12:00-20:30 caméra (ou 09:45-20:30 ADS) qui ferme en CDP : 1,5 h va au CDP (19:00-20:30) et le poste d'origine
@@ -584,10 +612,10 @@ function recapView(){
     html+="</tbody></table></div>";
   }else html+='<p class="demo">Le besoin de ce mois n\'est pas encore saisi.</p>';
   var hasMin=shownAgents().some(function(a){return minOf(a.id)});
-  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites. Semaines du lundi au dimanche, même à cheval sur deux mois ; la colonne « Mois » ne compte que le mois.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var e=add(w,6);return"<th>"+(w.slice(0,7)!==e.slice(0,7)?dm(w):+w.slice(8))+" – "+dm(e)+"</th>"}).join("")+"<th>Mois</th>"+(hasMin?"<th>Minimum</th>":"")+"<th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
+  html+='<h2>Heures par agent</h2><p class="muted small">Heures affichées, pause retirée. « Avec pause » : pour les pauses payées, c\'est ce total qui sert aux limites. Semaines du lundi au dimanche, même à cheval sur deux mois ; la colonne « Mois » ne compte que le mois.</p><div class="scroll"><table class="stat"><thead><tr><th>Agent</th>'+ws.map(function(w){var e=add(w,6);return"<th>"+(w.slice(0,7)!==e.slice(0,7)?dm(w):+w.slice(8))+" – "+dm(e)+"</th>"}).join("")+"<th>Mois</th>"+(hasMin?"<th>Minimum</th>":"")+"<th>Avec pause</th><th>Jours travaillés</th><th>Repos</th><th>Dimanches de repos</th><th>CP</th><th>Absences</th><th>Retards</th></tr></thead><tbody>";
   shownAgents().forEach(function(ag){var m=agentSum(ag,mdays);
-    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,weekDays(w));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+mdays.filter(function(d){return isRest(get(ag.id,d))}).length+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
-  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(weekDays(w)))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td>"+(hasMin?"<td></td>":"")+"<td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
+    html+="<tr><td>"+esc(ag.n)+"</td>"+ws.map(function(w){var s=agentSum(ag,weekDays(w));return"<td>"+num(s.h)+"</td>"}).join("")+"<td><b>"+num(m.h)+"</b></td>"+(hasMin?minCell(minOf(ag.id),m.h):"")+"<td>"+(m.paid?num(m.h+m.paid):"")+"</td><td>"+m.work+"</td><td>"+mdays.filter(function(d){return isRest(get(ag.id,d))}).length+"</td><td>"+(function(){var c=sundays(S.month),w=c.filter(function(d){return isWork(get(ag.id,d))}).length;return(c.length-w)+" sur "+c.length})()+"</td><td>"+m.cp+"</td><td>"+(m.abs?m.abs+(m.absH?" ("+hh(m.absH)+")":""):"")+"</td><td>"+(m.rtn?m.rtn+" ("+m.rtm+" min)":"")+"</td></tr>"});
+  function team(label,cls,f){return'<tr class="'+cls+'"><td>'+label+"</td>"+ws.map(function(w){return"<td>"+num(f(weekDays(w)))+"</td>"}).join("")+"<td>"+num(f(mdays))+"</td>"+(hasMin?"<td></td>":"")+"<td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>"}
   html+=team("Équipe, posé pour le besoin","sum",function(ds){return ds.reduce(function(t,d){return t+dayCalc(d).posted},0)})+
     team("CP (hors besoin)","",function(ds){return ds.reduce(function(t,d){return t+shownAgents().reduce(function(u,ag){var s=get(ag.id,d);return u+(s&&s.k==="CP"?s.h:0)},0)},0)})+
     '</tbody></table></div><p class="muted small">La ligne équipe ne compte ni les CP ni les vacations « en plus » ; elle comprend la pause payée. C\'est le chiffre à comparer au besoin.</p>';
@@ -770,10 +798,12 @@ function loginView(){
   else h+='<form data-form="pin" class="login" style="margin:0;padding:0;border:0"><p><b>'+esc(L.pick.name)+'</b></p><label class="f">Ton code<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password"></label><label class="c"><input type="checkbox" id="l-keep"'+(store("ct_me")===L.pick.id?" checked":"")+'> Retenir mon nom sur cet appareil</label><button class="btn pri">Entrer</button><button type="button" class="btn" data-act="lback">Retour</button></form>';
   return h+"</div>";
 }
+/* le mois n'a pas pu se charger : on le dit, au lieu de montrer un planning vide */
+function notLoaded(){return'<div class="warn o"><b>'+cap(monthName(S.month))+" "+S.month.slice(0,4)+' n\'a pas pu se charger.</b><br>Le planning n\'est pas vide : c\'est la connexion qui a coupé.</div><div><button type="button" class="btn pri" data-act="reload">Réessayer</button></div>'}
 function render(){
   var app=document.getElementById("app"),box=document.querySelector("#app .scroll"),sx=box?box.scrollLeft:0;
   if(!DEMO&&!S.token){app.innerHTML=loginView();return}
-  app.innerHTML=header()+(S.loading?'<p class="muted">Chargement…</p>':S.tab==="plan"?planView():S.tab==="team"?teamView():recapView());
+  app.innerHTML=header()+(S.loading?'<p class="muted">Chargement…</p>':S.tab==="team"?teamView():!DEMO&&S.got!==S.month?notLoaded():S.tab==="plan"?planView():recapView());
   var nb=document.querySelector("#app .scroll");if(nb)nb.scrollLeft=sx;
 }
 
@@ -905,6 +935,10 @@ function proposeOnce(step,opts,order){
   Object.keys(work).forEach(function(k){var s=work[k];if(own[s.a])own[s.a][k]=s});
   S.agents.forEach(function(a){hours[a.id]=monthHours(work,a.id)});
   var redCache={};
+  /* dimanches : à poste et rang égaux, celui qui en a le plus travaillé passe après ; et encore plus s'il passe sous 2 dimanches de repos par mois en moyenne.
+     Temps pleins seulement (pas les contrats de week-end). Jamais un trou pour ça : s'il est seul possible, il est posé.
+     Au dernier passage seulement (ADS) : avant, le partage prendrait des gens dont on a besoin ensuite */
+  function sunCost(a,d){if(step!=="ADS"||opts.noSun||dow(d)!==6||a.fill.tp||!(+(S.prev||{})[a.id]>=FT||opts.h[a.id]>=FT))return 0;var z=sunState(a,work);return 0.3*z.wk.length+(z.off-1<z.need?3:0)}
   function reds(id,cells){return computeAlerts(cells).filter(function(x){return x.a===id&&x.level==="r"&&HARD[x.type]}).map(function(x){return x.key})}
   /* who does the mornings in week w: look back to the latest week where one of the two main SSIAP clearly had the mornings and the other the afternoons, then flip once per week */
   function abMorning(w){
@@ -945,7 +979,7 @@ function proposeOnce(step,opts,order){
     if(fp.repos&&fp.repos.indexOf(dow(d))>=0)score+=25;
     if(fp.garde&&fp.garde.indexOf(dow(d))>=0&&!monthDays(S.month).some(function(x){return x!==d&&fp.garde.indexOf(dow(x))>=0&&!isWork(work[a.id+"|"+x])}))score+=5;
     var run=0,x=add(d,-1);while(run<6&&isWork(work[a.id+"|"+x])){run++;x=add(x,-1)}
-    score+=run*0.02;
+    score+=run*0.02+sunCost(a,d);
     if(fp.alterne&&p==="SSIAP"&&(s==="07:00"||s==="14:00")){
       /* strict A/B: the two main SSIAP swap every week, month after month; a week with a CP or a hole does not break the count */
       var am=s==="07:00",w=monday(d),mp=abMorning(w),cur=0,i;
@@ -1085,8 +1119,11 @@ function propose(step,opts){
   if(step!=="SSIAP"){[7,14,21].forEach(function(r){orders.push(days.slice(r).concat(days.slice(0,r)))});
     orders.push(days.filter(function(d){return dow(d)>=5}).concat(days.filter(function(d){return dow(d)<5})));
     orders.push(days.filter(function(d,i){return i%2===0}).concat(days.filter(function(d,i){return i%2===1})))}
-  orders.forEach(function(o){var p=proposeOnce(step,opts,o);if(!out||p.score<out.score-0.001)out=p});
-  return out;
+  function best(op){var b=null;orders.forEach(function(o){var p=proposeOnce(step,op,o);if(!b||p.score<b.score-0.001)b=p});return b}
+  /* avec le partage des dimanches, puis sans : le partage n'est gardé que s'il ne laisse ni trou ni heures manquantes de plus */
+  out=best(opts);if(step!=="ADS")return out;var sans=best(Object.assign({},opts,{noSun:true}));
+  function miss(p){return p.left+p.short}
+  return miss(out)>miss(sans)+0.01?sans:out;
 }
 
 /* Horaires écrits dans la commande du client : {ads:[{s,e,p,n}]}. « Remplir le mois » les reprend à la place des horaires habituels.
@@ -1652,7 +1689,7 @@ function apply(data){
   S.agents=data.agents;S.cells={};data.shifts.forEach(function(s){s.h=+s.h;s.pm=+s.pm;S.cells[s.a+"|"+s.d]=s});
   S.need={};data.need.forEach(function(n){var o={};["ads","cam","cdp","ptx","ssiap","prevol"].forEach(function(k){o[k]=+n[k]||0});o.hor=n.hor||null;S.need[n.d]=o});
   S.ok={};(data.ok||[]).forEach(function(k){S.ok[k]=1});
-  S.opened=!!data.opened;S.fills=data.fills||[];S.cibles=data.cibles||{};S.prev=data.prev||{};S.swaps=data.swaps||[];S.absList=data.abs||[];S.abs={};
+  S.opened=!!data.opened;S.fills=data.fills||[];S.cibles=data.cibles||{};S.prev=data.prev||{};S.hist=data.hist||null;S.swaps=data.swaps||[];S.absList=data.abs||[];S.abs={};
   var rank={approved:3,pending:2,cancelled:1};
   S.absList.forEach(function(x){var k=x.a+"|"+x.d,o=S.abs[k];
     if(!o||rank[x.st]>rank[o.st])S.abs[k]=x;
@@ -1667,8 +1704,8 @@ function demoLoad(month){
 function load(){
   if(DEMO){demoLoad(S.month);render();return Promise.resolve()}
   if(!S.token){render();return Promise.resolve()}
-  var m=S.month;S.loading=true;render();
-  return call("ct_plan_get",{p_month:m}).then(function(j){if(m!==S.month)return;S.loading=false;lastLoad=Date.now();if(j)apply(j);render()});
+  var m=S.month;S.loading=true;if(S.got!==m){S.got=null;S.cells={};S.need={};S.abs={};S.absList=[];S.fills=[];S.opened=false}render();
+  return call("ct_plan_get",{p_month:m}).then(function(j){if(m!==S.month)return;S.loading=false;lastLoad=Date.now();lastRaw="";if(j){apply(j);S.got=m}render()});
 }
 /* a saved cell back to editor fields (to restore it) */
 function fieldsOf(s){return s?Object.assign({},s,{pm:String(s.pm),arr:s.rt?hm(toMin(s.s)+s.rt):""}):null}
@@ -1678,7 +1715,7 @@ var EDITS=0;
 function putMany(list){
   var objs=list.map(function(x){return{a:x.a,d:x.d,o:x.f?build(x.a,x.d,x.f):null}}),bad=objs.filter(function(x){return typeof x.o==="string"})[0];
   if(bad)return Promise.resolve(bad.o);
-  EDITS++;
+  EDITS++;lastRaw="";
   function done(sh){objs.forEach(function(x,i){var k=x.a+"|"+x.d,c=sh?sh[i]:x.o;if(c){c.h=+c.h;c.pm=+c.pm;S.cells[k]=c}else delete S.cells[k];if(DEMO){if(c)demoStore.cells[k]=c;else delete demoStore.cells[k]}});return true}
   if(DEMO)return Promise.resolve(done());
   return call("ct_plan_save_many",{p_cells:objs.map(function(x){var o=x.o,w=S.cells[x.a+"|"+x.d];
@@ -2019,8 +2056,9 @@ document.addEventListener("click",function(ev){
   else if(a==="month"){var d=D(S.month+"-01");d.setUTCMonth(d.getUTCMonth()+(+el.dataset.n));S.month=iso(d).slice(0,7);S.week=null;load()}
   else if(a==="newmonth"){S.prepOpen=true;
     if(DEMO){demoStore.opened[S.month]=1;load();return}
-    el.disabled=true;var nm=S.month;call("ct_plan_new",{p_month:nm}).then(function(j){if(j&&nm===S.month)apply(j);render()})}
-  else if(a==="pdfmenu")openPdf();
+    el.disabled=true;var nm=S.month;call("ct_plan_new",{p_month:nm}).then(function(j){if(j&&nm===S.month){apply(j);S.got=nm}render()})}
+  else if(a==="reload")load();
+  else if(a==="pdfmenu"){if(!DEMO&&S.got!==S.month){toast("Le mois n'est pas chargé : réessaie d'abord.");return}openPdf()}
   else if(a==="fillmenu")openFill();
   else if(a==="colors")openColors();
   else if(a==="colset"){var pf=document.getElementById("cc-pdf").checked;S.cc=Object.assign({},CSETS[+el.dataset.i][1]);if(pf)S.cc.pdf=true;drawColors()}
