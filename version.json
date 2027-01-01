@@ -1,7 +1,7 @@
 {
-  "version": "2.6.4",
+  "version": "2.6.5",
   "date": "2027-01-01",
   "nouveautes": [
-    "Planning : il s'ouvre sur la semaine en cours"
+    "Planning : une vacation peut être en partie dans le besoin, en partie en plus"
   ]
 }

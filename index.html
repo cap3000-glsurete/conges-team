@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.4">
+<meta name="app-version" content="2.6.5">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -142,7 +142,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.6.4"></script>
+<script src="version.js?v=2.6.5"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -690,7 +690,7 @@ function jrDraw(top){if(!S.sheet||S.sheet.kind!=="jr")return;var l=$("#jr-l"),y=
 function jrD(d){if(!d)return"";var x=new Date(d+"T12:00:00");return x.toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit"})}
 function jrCell(c){if(!c)return"vide";if(c.k==="VAC")return(c.p||"Vacation")+(c.s?" "+c.s+"–"+c.e:"");return c.k||"vide"}
 function jrTxt(x){
-  if(x.t==="case"){var XL={pm:"pause",note:"note",rpl:"remplacement",prot:"protégée",p2:"2e poste",rt:"arrivée décalée",dispo:"dispo",hb:"heures bloquées"},bb=x.before||{},aa=x.after||{},ex=Object.keys(XL).filter(function(k){return k in bb||k in aa}).map(function(k){var f=function(v){return k==="pm"||k==="rt"?(v||0)+" min":k==="note"||k==="p2"?(v?v:"aucun"):v===true?"oui":v===false||v==null||v===""?"non":v};return XL[k]+" "+f(bb[k])+" → "+f(aa[k])});
+  if(x.t==="case"){var XL={pm:"pause",note:"note",rpl:"remplacement",prot:"protégée",p2:"2e poste",rt:"arrivée décalée",dispo:"dispo",hb:"en plus",hx:"en plus à partir de"},bb=x.before||{},aa=x.after||{},ex=Object.keys(XL).filter(function(k){return k in bb||k in aa}).map(function(k){var f=function(v){return k==="pm"||k==="rt"?(v||0)+" min":k==="note"||k==="p2"||k==="hx"?(v?v:"aucun"):v===true?"oui":v===false||v==null||v===""?"non":v};return XL[k]+" "+f(bb[k])+" → "+f(aa[k])});
     return esc(x.agent||"?")+" · "+jrD(x.jour)+" : "+esc(jrCell(x.before))+" → <b>"+esc(jrCell(x.after))+"</b>"+(ex.length?' <span class="muted">('+esc(ex.join(" ; "))+")</span>":"")}
   if(x.t==="fill")return"Remplir le mois · "+esc(x.step||"")+" · "+(x.n||0)+" case(s) ("+esc(String(x.month||"").slice(5,7)+"/"+String(x.month||"").slice(0,4))+")";
   if(x.t==="set")return(x.agent?esc(x.agent)+" · ":"")+esc(setTxt(x));
