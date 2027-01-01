@@ -1,7 +1,7 @@
 {
-  "version": "2.6.3",
-  "date": "2026-12-31",
+  "version": "2.6.4",
+  "date": "2027-01-01",
   "nouveautes": [
-    "Administration : un menu court, chaque partie s'ouvre dans sa fenêtre"
+    "Planning : il s'ouvre sur la semaine en cours"
   ]
 }

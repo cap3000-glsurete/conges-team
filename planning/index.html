@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.3">
+<meta name="app-version" content="2.6.4">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planning GL CAP 3000</title>
@@ -201,7 +201,7 @@ body.dragmode,body.dragmode *{cursor:grabbing!important;-webkit-user-select:none
 <div class="mots" aria-hidden="true"><span class="g" style="top:17%">BYBLOS TEAM</span><span class="d" style="top:28%">TEAM CAP 3000</span><span class="g" style="top:49%">TEAM CAP 3000</span><span class="d" style="top:59%">BYBLOS TEAM</span><span class="g" style="top:82%">BYBLOS TEAM</span><span class="d" style="top:86%">TEAM CAP 3000</span></div>
 <div class="page" id="app"><p class="muted">Chargement…</p></div>
 <footer style="position:relative;text-align:center;color:#cfd6da;font-size:12px;padding:14px 0 22px;text-shadow:0 1px 2px #000">Planning GL CAP 3000 · <span data-version>Version…</span></footer>
-<script src="../version.js?v=2.6.3"></script>
+<script src="../version.js?v=2.6.4"></script>
 <div id="layer"></div>
 <div id="toastbox" role="status"></div>
 <script>
@@ -256,7 +256,7 @@ var DOW=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
 var LEAVE={CP:"CP",ABS:"Absence / indispo",CSS:"Congé sans solde",RECUP:"Récupération",EXC:"Congé exceptionnel",MAR:"Mariage ou PACS",DEC:"Décès d'un proche",AUTRE:"Autre"};
 var SHORT={ABS:"Absent",CSS:"Sans solde",RECUP:"Récup",EXC:"Congé exc.",MAR:"Mariage",DEC:"Décès",AUTRE:"Absent"};
 
-var S={nd:null,month:"2026-12",week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},abs:{},absList:[],swaps:[],opened:false,cgOpen:false,prepOpen:!window.matchMedia("(max-width:700px)").matches,draft:null,fill:null,fills:[],cibles:{},prev:{},token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
+var S={nd:null,month:window.PLAN_DEMO?"2026-12":today().slice(0,7),seen:today(),week:null,tab:"plan",agents:[],cells:{},need:{},ok:{},abs:{},absList:[],swaps:[],opened:false,cgOpen:false,prepOpen:!window.matchMedia("(max-width:700px)").matches,draft:null,fill:null,fills:[],cibles:{},prev:{},token:null,me:null,team:null,login:{step:"team",agents:[],pick:null,msg:""},loading:false,alOpen:!window.matchMedia("(max-width:700px)").matches,day:null,view:null};
 var NARROW=window.matchMedia("(max-width:700px)");
 
 /* ---------- dates & numbers ---------- */
@@ -1869,6 +1869,9 @@ function rpAct(a,el){var R=S.rp;
 
 /* recharge le mois sans gêner : au retour sur la page et toutes les 3 min si on travaille dessus */
 var lastLoad=0,lastRaw="";
+/* le planning s'ouvre toujours sur la semaine en cours : au chargement, après une déconnexion, et au retour si la date a changé */
+function toNow(){S.month=today().slice(0,7);S.week=null;S.day=null;S.seen=today()}
+function newDay(){if(DEMO||!S.token||S.seen===today()||S.loading||MOVING||DRAG||document.getElementById("layer").innerHTML)return false;toNow();load();return true}
 function refresh(){
   if(DEMO||!S.token||S.loading||MOVING||DRAG||document.hidden||document.getElementById("layer").innerHTML||Date.now()-lastLoad<60000)return;
   var m=S.month,n=EDITS;lastLoad=Date.now();
@@ -1944,7 +1947,7 @@ function accept(key,on){
 /* ---------- session (shared with CongésTeam) ---------- */
 function store(k,v,ses){try{var s=ses?sessionStorage:localStorage;if(v===undefined)return s.getItem(k);if(v===null)s.removeItem(k);else s.setItem(k,v)}catch(e){return null}}
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
-function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);setColors({});closeEditor();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
+function logout(msg){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);setToken(null);setColors({});closeEditor();toNow();S.teamData=null;S.login={step:"team",agents:[],pick:null,msg:msg||""};startLogin()}
 function startLogin(){render();if(!S.team)return;
   rpc("ct_team",{p_team:S.team}).then(function(j){if(j&&j.agents){S.login.agents=j.agents;S.login.step="names";var me=store("ct_me"),ma=me&&j.agents.filter(function(x){return x.id===me})[0];if(ma){S.login.pick=ma;S.login.step="pin"}}else{S.team=null;store("ct_team",null)}render()},
     function(){S.login.msg="Connexion impossible. Vérifie ton réseau.";render()})}
@@ -1964,7 +1967,7 @@ var IDLE_MIN=15,lastAct=Date.now(),lastTouch=0;
 function idleCheck(){if(S.token&&Date.now()-lastAct>IDLE_MIN*60000)logout("Déconnecté après "+IDLE_MIN+" min d'inactivité.")}
 function touchSrv(){if(!S.token||Date.now()-lastTouch<240000)return;lastTouch=Date.now();rpc("ct_touch",{p_token:S.token}).then(function(j){if(j&&j.error==="session"&&S.token)logout(ERR.session)},function(){})}
 ["pointerdown","keydown","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,function(){if(!(S.token&&Date.now()-lastAct>IDLE_MIN*60000)){lastAct=Date.now();touchSrv()}},{passive:true,capture:true})});
-document.addEventListener("visibilitychange",function(){if(!document.hidden){idleCheck();refresh()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){idleCheck();if(!newDay())refresh()}});
 setInterval(function(){if(Date.now()-lastAct<180000)refresh()},180000);
 setInterval(idleCheck,30000);
 

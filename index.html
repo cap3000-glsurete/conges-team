@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2.6.3">
+<meta name="app-version" content="2.6.4">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://lxmpiiwgofmpcbdbhens.supabase.co; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CongésTeam GL CAP 3000</title>
@@ -142,7 +142,7 @@ textarea{min-height:64px;resize:vertical}
   <main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
   <footer style="text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px">CongésTeam · GL CAP 3000 · <span data-version>Version…</span></footer>
 </div>
-<script src="version.js?v=2.6.3"></script>
+<script src="version.js?v=2.6.4"></script>
 <div id="sheet"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
 <script src="jspdf.umd.min.js" defer></script>
@@ -263,7 +263,7 @@ function load(){
 function setToken(t,keep){S.token=t;store("ct_tok",null);store("ct_tok",null,true);if(t){store("ct_tok",t,!keep);setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300)}}
 function doLogout(silent){setTimeout(function(){if(window.appVersionCheck)window.appVersionCheck()},300);
   if(S.token&&!silent)rpc("ct_logout",{p_token:S.token}).catch(function(){});
-  setToken(null);S.ready=false;S.sheet=null;S.pushSeen=false;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;S.raw=null;S.monRaw=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
+  setToken(null);S.ready=false;S.sheet=null;S.pushSeen=false;S.pbM=null;S.month=[new Date().getFullYear(),new Date().getMonth()];S.day=null;S.mp=null;S.mpM=null;S.mpGo=false;S.pb=null;S.ac=null;S.raw=null;S.monRaw=null;monAt=0;P.synced=false;$("#sheet").classList.remove("open");S.draft=null;S.tab="cal";
   S.login={step:"team",agents:[],pick:null,msg:silent?"Session expirée, reconnecte-toi.":S.idleOut?"Déconnecté après "+IDLE_MIN+" min d'inactivité.":""};
   startLogin();
 }
