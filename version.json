@@ -1,9 +1,7 @@
 {
-  "version": "2.7",
-  "date": "2027-01-01",
+  "version": "2.8",
+  "date": "2027-01-02",
   "nouveautes": [
-    "Congés : tu es prévenu quand ta demande est validée, refusée ou annulée",
-    "Compteur CP : N-1 et N séparés, il avance tout seul",
-    "Planning : repères sur les dimanches de repos et la moyenne sur 12 semaines"
+    "Sur PC : un fond animé sur les côtés de l'écran"
   ]
 }
